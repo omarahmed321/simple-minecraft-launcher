@@ -703,6 +703,13 @@ async function backToMenu(message) {
   await sleep(3000);
   restartLauncher();
 }
+// each loader names its installed version in its own way
+function getPackVersionId(minecraftVersion, loader) {
+  const [name, loaderVersion] = loader.split("-");
+  if (name === "forge") return `${minecraftVersion}-${loader}`;
+  if (name === "neoforge") return loader;
+  return `${name}-loader-${loaderVersion}-${minecraftVersion}`;
+}
 
 //-------- Update Checking
 // checks if there is a newier version
@@ -749,7 +756,7 @@ if (profiles.length > 0) {
   profile = await p.select({
     message: "Choose a profile",
     options: [
-      { value: "remove", label: " remove a profile (x)" },
+      { value: "remove", label: "remove profile (x)" },
       ...profiles.map((saved) => ({
         value: saved,
         label: saved.name,
@@ -819,9 +826,9 @@ if (action === "modpack") {
   if (existsSync(manifestPath)) {
     const { minecraft } = JSON.parse(await readFile(manifestPath, "utf8"));
     const loader = minecraft.modLoaders[0].id;
-    packVersion = `${minecraft.version}-${loader}`;
+       packVersion = getPackVersionId(minecraft.version, loader);
     if (!existsSync(path.join(MINECRAFT_DIR, "versions", packVersion))) {
-      await backToMenu(`${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it with the Forge installer first.`);
+      await backToMenu(`${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it first.`);
     }
   }
 }
