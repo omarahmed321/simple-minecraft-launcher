@@ -697,10 +697,16 @@ function restartLauncher() {
   process.exit(2);
 }
 
+// waits so the person can read the error before going back
+async function waitForEnter() {
+  const answer = await p.text({ message: "Press Enter to go back to the menu" });
+  exitIfCancelled(answer);
+}
+
 // shows what went wrong for 3 seconds so it can be read then goes back to the menu
 async function backToMenu(message) {
   p.cancel(message);
-  await sleep(3000);
+  await waitForEnter();
   restartLauncher();
 }
 // each loader names its installed version in its own way
@@ -1004,13 +1010,17 @@ if (jarId !== selectedVersion.id) {
 
 //--------- Libraries
 
-await limiter(
-  downloadLibrary,
-  libFiles,
-  LIBRARY_FILES_DOWNLOAD_LIMIT,
-  "Libraries",
-);
-
+// same as assets so a version checks its libraries only once
+const librariesKey = `libraries-${selectedVersion.id}`;
+if (!verified[librariesKey]) {
+  await limiter(
+    downloadLibrary,
+    libFiles,
+    LIBRARY_FILES_DOWNLOAD_LIMIT,
+    "Libraries",
+  );
+  verified[librariesKey] = true;
+}
 //--------- Assets
 const indexPath = path.join(
   MINECRAFT_DIR,
@@ -1035,7 +1045,11 @@ await copyFile(savedIndexPath, indexPath);
 
 const assetIndex = JSON.parse(await readFile(indexPath, "utf8"));
 const assetList = Object.entries(assetIndex.objects);
-await limiter(downloadAsset, assetList, ASSET_DOWNLOAD_LIMIT, "Assets");
+const assetsKey = `assets-${indexSha1}`;
+if (!verified[assetsKey]) {
+  await limiter(downloadAsset, assetList, ASSET_DOWNLOAD_LIMIT, "Assets");
+  verified[assetsKey] = true;
+}
 
 //--------- Legacy assets (versions before 1.7.3 look for files by name, not by hash)
 let gameAssetsDir = `${MINECRAFT_DIR}/assets`;
@@ -1203,7 +1217,11 @@ minecraft.on("error", (error) => {
   console.log("SPAWN ERROR:", error);
 });
 
-minecraft.on("close", (code) => {
-  console.log("Minecraft exited with code:", code);
+minecraft.on("close", async (code) => {
+  // 0 means the game was closed normally so go back right away
+  if (code !== 0) {
+    p.log.error(`Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`);
+    await waitForEnter();
+  }
   restartLauncher();
 });
