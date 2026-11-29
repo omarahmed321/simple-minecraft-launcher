@@ -907,12 +907,15 @@ if (selectedVersion.url) {
     JSON.stringify(versionJson),
   );
 }
-p.log.step("client.jar");
+if (!(await checkSha1(jarPath, versionJson.downloads.client.sha1))) {
+  p.log.step("client.jar downloading");
+}
 await downloadFile(
   versionJson.downloads.client.url,
   jarPath,
   versionJson.downloads.client.sha1,
 );
+p.log.step("client.jar done");
 // forge ignores the game jar only if it has the version's own name
 let classpathJar = jarPath;
 if (jarId !== selectedVersion.id) {
