@@ -44,6 +44,7 @@ if (!canSwap && !process.env.LAUNCHER_CHILD) {
 //---- default settings settings.json next to the launcher overrides them
 const DEFAULT_SETTINGS = {
   JAVA_PATH: "java",
+  AUTO_UPDATE: 1,
   LIBRARY_FILES_DOWNLOAD_LIMIT: 8,
   ASSET_DOWNLOAD_LIMIT: 16,
   INTRO_ANIMATION_TIME: 1500,
@@ -120,6 +121,7 @@ try {
 // saved values win and anything missing from the file uses its default
 const {
   JAVA_PATH,
+  AUTO_UPDATE,
   LIBRARY_FILES_DOWNLOAD_LIMIT,
   ASSET_DOWNLOAD_LIMIT,
   INTRO_ANIMATION_TIME,
@@ -177,8 +179,11 @@ if (isRestart) console.clear();
 process.stdout.write("\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, 20)));
 // check if its the developer or someone got it using gitclone
 const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
+
+// 0 turns the update check off for people who want the fastest start
 // starts asking github now so it runs while the animation plays
-const latestVersionPromise = isDevCopy || isRestart ? null : getLatestVersion();
+const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
+const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 //--------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
@@ -645,6 +650,7 @@ async function editSettings() {
       if (!Number.isInteger(number) || number < min) {
         return `must be a whole number from ${min} and up`;
       }
+      if (name === "AUTO_UPDATE" && number > 1) return "1 is on and 0 is off";
     },
   });
   if (p.isCancel(value)) return;
@@ -658,7 +664,7 @@ async function editSettings() {
 async function getLatestVersion() {
   try {
     const response = await fetch(UPDATE_PACKAGE_URL, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(10000),
     });
     const latestPackage = await response.json();
     return latestPackage.version;
