@@ -14,6 +14,8 @@ import {
   copyFile,
   stat,
   chmod,
+  rm,
+  rename,
 } from "node:fs/promises";
 // the name that shows in btop and ps
 process.title = "simple-launcher";
@@ -96,7 +98,6 @@ const JAVA_RUNTIME_PLATFORMS = {
   "win32-ia32": "windows-x86",
   "win32-arm64": "windows-arm64",
 };
-
 
 //--------- settings.json
 // creates settings.json with the defaults the first time
@@ -388,11 +389,14 @@ async function downloadFile(url, filePath, sha1) {
   await checkSha1(filePath, sha1);
 }
 
-
 // downloads one library unless forge made it on its own and it has no url
 async function downloadLibrary(file) {
   if (!file.url) return;
-  await downloadFile(file.url, path.join(MINECRAFT_DIR, "libraries", file.path), file.sha1);
+  await downloadFile(
+    file.url,
+    path.join(MINECRAFT_DIR, "libraries", file.path),
+    file.sha1,
+  );
 }
 
 // downloads one asset from its [name, info] pair in the asset index
@@ -450,9 +454,12 @@ async function findJava(requiredJava) {
   for (const baseDir of JAVA_SEARCH_DIRS) {
     if (!existsSync(baseDir)) continue;
     for (const folder of await readdir(baseDir)) {
+      // a java still downloading is not ready yet
+      if (folder.endsWith("-download")) continue;
       const javaPath = path.join(baseDir, folder, "bin", javaFile);
       if (!existsSync(javaPath)) continue;
       const javaHome = path.join(baseDir, folder);
+
       // the release file is instant and starting java is only a backup for folders without it
       const version =
         (await readJavaVersion(javaHome)) ?? getInstalledJavaVersion(javaPath);
@@ -475,13 +482,21 @@ async function downloadJava(component) {
 
   const manifest = await (await checkDownloading(runtime.manifest.url)).json();
   const javaHome = path.join(JAVA_RUNTIME_DIR, component);
+  // download in a temp folder so a half java never looks like a real one
+  const tempHome = `${javaHome}-download`;
   // the list also has folders and links but only real files need downloading
-  const files = Object.entries(manifest.files).filter(([, file]) => file.type === "file");
+  const files = Object.entries(manifest.files).filter(
+    ([, file]) => file.type === "file",
+  );
 
   await limiter(
     async ([name, file]) => {
-      const filePath = path.join(javaHome, name);
-      await downloadFile(file.downloads.raw.url, filePath, file.downloads.raw.sha1);
+      const filePath = path.join(tempHome, name);
+      await downloadFile(
+        file.downloads.raw.url,
+        filePath,
+        file.downloads.raw.sha1,
+      );
       // java and its tools must be marked as programs on linux or they cannot run
       if (file.executable) await chmod(filePath, 0o755);
     },
@@ -489,7 +504,11 @@ async function downloadJava(component) {
     ASSET_DOWNLOAD_LIMIT,
     "Java",
   );
+  // all files are here now so it becomes the real java
+  await rm(javaHome, { recursive: true, force: true });
+  await rename(tempHome, javaHome);
 }
+
 // shows text with a moving rainbow or as plain text when time is 0
 async function showAnimatedText(text, time) {
   if (time === 0) return console.log(text);
@@ -689,7 +708,7 @@ if (latestVersion && latestVersion !== localPackage.version) {
   const wantsUpdate = await p.confirm({
     message: `Update available (${localPackage.version} → ${latestVersion}). Update now?`,
   });
-exitIfCancelled(wantsUpdate);
+  exitIfCancelled(wantsUpdate);
   if (wantsUpdate) {
     try {
       await updateLauncher();
@@ -721,7 +740,7 @@ let profile = "new";
 if (profiles.length > 0) {
   profile = await p.select({
     message: "Choose a profile",
-      options: [
+    options: [
       { value: "remove", label: "✖ remove a profile" },
       ...profiles.map((saved) => ({
         value: saved,
@@ -731,7 +750,7 @@ if (profiles.length > 0) {
       { value: "new", label: "+ create a new profile" },
     ],
   });
-exitIfCancelled(profile);
+  exitIfCancelled(profile);
 
   if (profile === "remove") {
     await removeProfile(profiles);
@@ -739,7 +758,6 @@ exitIfCancelled(profile);
   }
 }
 if (profile === "new") profile = await createProfile(profiles);
-
 
 const username = profile.name;
 const memNumber = profile.memory;
@@ -866,10 +884,10 @@ let javaPath = await findJava(requiredJava);
 // the exact java was not found so it offers to download it
 if (javaPath === JAVA_PATH) {
   const wantsJava = await p.confirm({
-        message: `Java ${requiredJava} is not installed. Download it now?`,
+    message: `Java ${requiredJava} is not installed. Download it now?`,
   });
   if (!p.isCancel(wantsJava) && wantsJava) {
-     await downloadJava(versionJson.javaVersion?.component ?? "jre-legacy");
+    await downloadJava(versionJson.javaVersion?.component ?? "jre-legacy");
     javaPath = await findJava(requiredJava);
   }
 }
