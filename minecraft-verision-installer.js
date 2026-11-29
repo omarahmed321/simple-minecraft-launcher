@@ -298,6 +298,8 @@ function exitIfCancelled(answer) {
 // checks a file against its sha1 but skips the hashing when it passed before and did not change since
 async function checkSha1(filePath, expectedSha1) {
   if (!existsSync(filePath)) return false;
+  // no sha1 to compare with so being there is enough
+  if (!expectedSha1) return true;
   const key = path.relative(MINECRAFT_DIR, filePath);
   const { size, mtimeMs } = await stat(filePath);
   const saved = verified[key];
@@ -386,7 +388,9 @@ async function downloadFile(url, filePath, sha1) {
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, Buffer.from(await response.arrayBuffer()));
   // checks the new file once so a broken download is caught and a good one is saved in verified.json
-  await checkSha1(filePath, sha1);
+  if (!(await checkSha1(filePath, sha1))) {
+    await backToMenu(`${path.basename(filePath)} came broken. Check your internet and try again.`);
+  }
 }
 
 // downloads one library unless forge made it on its own and it has no url
