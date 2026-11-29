@@ -907,6 +907,8 @@ if (selectedVersion.url) {
     JSON.stringify(versionJson),
   );
 }
+
+// only says downloading when the jar is missing or broken
 if (!(await checkSha1(jarPath, versionJson.downloads.client.sha1))) {
   p.log.step("client.jar downloading");
 }
