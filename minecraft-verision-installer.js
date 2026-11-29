@@ -699,7 +699,9 @@ function restartLauncher() {
 
 // waits so the person can read the error before going back
 async function waitForEnter() {
-  const answer = await p.text({ message: "Press Enter to go back to the menu" });
+  const answer = await p.text({
+    message: "Press Enter to go back to the menu",
+  });
   exitIfCancelled(answer);
 }
 
@@ -1086,24 +1088,29 @@ const nativeLibFiles = libFiles.filter((file) => file.isNative);
 
 //--------- Extraction
 // make all the natives from .jar (zipped data) to .so files and more
-for (const native of nativeLibFiles) {
-  const nativeJarPath = native.path;
-  const zip = new AdmZip(`${MINECRAFT_DIR}/libraries/${nativeJarPath}`);
+// natives come out of the jars only once for each version
+const nativesKey = `natives-${selectedVersion.id}`;
+if (!verified[nativesKey]) {
+  for (const native of nativeLibFiles) {
+    const nativeJarPath = native.path;
+    const zip = new AdmZip(`${MINECRAFT_DIR}/libraries/${nativeJarPath}`);
 
-  const entries = zip.getEntries();
-  const filesWithoutFolders = entries.filter((entry) => {
-    return !entry.isDirectory;
-  });
+    const entries = zip.getEntries();
+    const filesWithoutFolders = entries.filter((entry) => {
+      return !entry.isDirectory;
+    });
 
-  const nativeFiles = filesWithoutFolders.filter((entry) => {
-    return entry.entryName.endsWith(nativeExtension);
-  });
+    const nativeFiles = filesWithoutFolders.filter((entry) => {
+      return entry.entryName.endsWith(nativeExtension);
+    });
 
-  for (const entry of nativeFiles) {
-    // skip files that are already extracted from an earlier launch
-    if (existsSync(path.join(versionDir, "natives", entry.name))) continue;
-    zip.extractEntryTo(entry, `${versionDir}/natives`, false, true);
+    for (const entry of nativeFiles) {
+      // skip files that are already extracted from an earlier launch
+      if (existsSync(path.join(versionDir, "natives", entry.name))) continue;
+      zip.extractEntryTo(entry, `${versionDir}/natives`, false, true);
+    }
   }
+  verified[nativesKey] = true;
 }
 
 //--------- Classpath
@@ -1220,7 +1227,15 @@ minecraft.on("error", (error) => {
 minecraft.on("close", async (code) => {
   // 0 means the game was closed normally so go back right away
   if (code !== 0) {
-    p.log.error(`Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`);
+    // a crash may mean a broken file so the next launch checks everything again
+    delete verified[assetsKey];
+    delete verified[librariesKey];
+    delete verified[nativesKey];
+    await writeFile(VERIFIED_PATH, JSON.stringify(verified));
+
+    p.log.error(
+      `Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`,
+    );
     await waitForEnter();
   }
   restartLauncher();
