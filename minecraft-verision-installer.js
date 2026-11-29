@@ -805,7 +805,9 @@ let packVersion = null;
 if (action === "modpack") {
   // only folders count since a zip or any file is not a ready modpack
   const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
-  const packs = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const packs = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
   if (packs.length === 0) {
     await backToMenu(
       "No modpacks yet. Put a modpack folder in .minecraft/modpacks first.",
@@ -821,14 +823,16 @@ if (action === "modpack") {
   if (pack === "back") restartLauncher();
   exitIfCancelled(pack);
   modpackDir = path.join(MODPACKS_DIR, pack);
-    // curseforge packs write their version in manifest.json so it runs that one right away
+  // curseforge packs write their version in manifest.json so it runs that one right away
   const manifestPath = path.join(modpackDir, "manifest.json");
   if (existsSync(manifestPath)) {
     const { minecraft } = JSON.parse(await readFile(manifestPath, "utf8"));
     const loader = minecraft.modLoaders[0].id;
-       packVersion = getPackVersionId(minecraft.version, loader);
+    packVersion = getPackVersionId(minecraft.version, loader);
     if (!existsSync(path.join(MINECRAFT_DIR, "versions", packVersion))) {
-      await backToMenu(`${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it first.`);
+      await backToMenu(
+        `${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it first.`,
+      );
     }
   }
 }
@@ -837,18 +841,18 @@ const shownVersions = await fetchAllVersions(action);
 const selectedVersion = packVersion
   ? { id: packVersion, type: "installed" }
   : await p.autocomplete({
-  message: "Choose version:",
-  placeholder: "write here the version",
-  maxItems: VERSIONS_SHOWN_LIMIT,
-  options: [
-    { value: "back", label: "← Back" },
-    ...shownVersions.map((version) => ({
-      value: version,
-      label: version.id,
-      hint: version.type,
-    })),
-  ],
-});
+      message: "Choose version:",
+      placeholder: "write here the version",
+      maxItems: VERSIONS_SHOWN_LIMIT,
+      options: [
+        { value: "back", label: "← Back" },
+        ...shownVersions.map((version) => ({
+          value: version,
+          label: version.id,
+          hint: version.type,
+        })),
+      ],
+    });
 if (selectedVersion === "back") restartLauncher();
 exitIfCancelled(selectedVersion);
 
