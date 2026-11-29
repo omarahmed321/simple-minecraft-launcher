@@ -72,6 +72,7 @@ const BASE_DIR = import.meta.dirname;
 const MINECRAFT_DIR = path.join(BASE_DIR, ".minecraft");
 const PROFILES_PATH = path.join(BASE_DIR, "profiles.json");
 const VERIFIED_PATH = path.join(MINECRAFT_DIR, "verified.json");
+const MODPACKS_DIR = path.join(MINECRAFT_DIR, "modpacks");
 const SETTINGS_PATH = path.join(BASE_DIR, "settings.json");
 const MANIFEST_URL =
   "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -140,7 +141,8 @@ if (existsSync(VERIFIED_PATH)) {
     verified = {};
   }
 }
-
+// make the modpacks folder so people see where to put them
+await mkdir(MODPACKS_DIR, { recursive: true });
 //--------- margin
 // the 3 ways a printed line can start: a new line or clack jumping back to the line start
 
@@ -209,7 +211,7 @@ const minecraftArch = ARCH_MAP[process.arch];
 async function fetchAllVersions(action) {
   let shownVersions;
 
-  if (action === "play" || action === "repair") {
+  if (action === "play" || action === "repair" || action === "modpack") {
     const installedIds = await getInstalledVersions();
     shownVersions = installedIds.map((id) => {
       return { id: id, type: "installed" };
@@ -389,7 +391,9 @@ async function downloadFile(url, filePath, sha1) {
   await writeFile(filePath, Buffer.from(await response.arrayBuffer()));
   // checks the new file once so a broken download is caught and a good one is saved in verified.json
   if (!(await checkSha1(filePath, sha1))) {
-    await backToMenu(`${path.basename(filePath)} came broken. Check your internet and try again.`);
+    await backToMenu(
+      `${path.basename(filePath)} came broken. Check your internet and try again.`,
+    );
   }
 }
 
@@ -745,7 +749,7 @@ if (profiles.length > 0) {
   profile = await p.select({
     message: "Choose a profile",
     options: [
-      { value: "remove", label: "✖ remove a profile" },
+      { value: "remove", label: " remove a profile (x)" },
       ...profiles.map((saved) => ({
         value: saved,
         label: saved.name,
@@ -771,6 +775,7 @@ const action = await p.select({
   message: "What do you wanna do ?",
   options: [
     { value: "play", label: "run an installed version" },
+    { value: "modpack", label: "run a modpack" },
     { value: "install", label: "install new version" },
     { value: "repair", label: "repair an installed version" },
     { value: "settings", label: "Settings" },
@@ -787,8 +792,44 @@ if (action === "settings") {
 // forget every checked file so this launch hashes them all again
 if (action === "repair") verified = {};
 
+// pick a ready modpack folder that the user put in .minecraft/modpacks
+let modpackDir = null;
+let packVersion = null;
+if (action === "modpack") {
+  // only folders count since a zip or any file is not a ready modpack
+  const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
+  const packs = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  if (packs.length === 0) {
+    await backToMenu(
+      "No modpacks yet. Put a modpack folder in .minecraft/modpacks first.",
+    );
+  }
+  const pack = await p.select({
+    message: "Choose a modpack",
+    options: [
+      { value: "back", label: "← Back" },
+      ...packs.map((name) => ({ value: name, label: name })),
+    ],
+  });
+  if (pack === "back") restartLauncher();
+  exitIfCancelled(pack);
+  modpackDir = path.join(MODPACKS_DIR, pack);
+    // curseforge packs write their version in manifest.json so it runs that one right away
+  const manifestPath = path.join(modpackDir, "manifest.json");
+  if (existsSync(manifestPath)) {
+    const { minecraft } = JSON.parse(await readFile(manifestPath, "utf8"));
+    const loader = minecraft.modLoaders[0].id;
+    packVersion = `${minecraft.version}-${loader}`;
+    if (!existsSync(path.join(MINECRAFT_DIR, "versions", packVersion))) {
+      await backToMenu(`${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it with the Forge installer first.`);
+    }
+  }
+}
 const shownVersions = await fetchAllVersions(action);
-const selectedVersion = await p.autocomplete({
+// a modpack with a known version skips the list
+const selectedVersion = packVersion
+  ? { id: packVersion, type: "installed" }
+  : await p.autocomplete({
   message: "Choose version:",
   placeholder: "write here the version",
   maxItems: VERSIONS_SHOWN_LIMIT,
@@ -806,7 +847,9 @@ exitIfCancelled(selectedVersion);
 
 // path.resolve actually will connect them all
 const versionDir = path.join(MINECRAFT_DIR, "versions", selectedVersion.id);
-const gameDir = path.join(MINECRAFT_DIR, "instances", selectedVersion.id);
+// a modpack plays from its own folder and a normal version from instances
+const gameDir =
+  modpackDir ?? path.join(MINECRAFT_DIR, "instances", selectedVersion.id);
 let versionJson;
 if (selectedVersion.url) {
   versionJson = await getVersionJson(selectedVersion.url);
