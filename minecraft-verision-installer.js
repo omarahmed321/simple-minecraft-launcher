@@ -175,6 +175,10 @@ process.stdout.write = printWithMargin;
 if (isRestart) console.clear();
 
 process.stdout.write("\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, 20)));
+// check if its the developer or someone got it using gitclone
+const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
+// starts asking github now so it runs while the animation plays
+const latestVersionPromise = isDevCopy || isRestart ? null : getLatestVersion();
 //--------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
@@ -724,8 +728,7 @@ function getPackVersionId(minecraftVersion, loader) {
 const localPackage = JSON.parse(
   await readFile(path.join(BASE_DIR, "package.json"), "utf8"),
 );
-const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
-const latestVersion = isDevCopy || isRestart ? null : await getLatestVersion();
+const latestVersion = await latestVersionPromise;
 
 if (latestVersion && latestVersion !== localPackage.version) {
   const wantsUpdate = await p.confirm({
