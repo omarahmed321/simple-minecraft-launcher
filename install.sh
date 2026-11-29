@@ -67,13 +67,16 @@ node -v >/dev/null || { echo "Node.js is missing or cannot start. Run: $update  
 ask "Interested in adding desktop shortcut with icon"
 if [ "$answer" = "y" ]; then
   mkdir -p ~/.local/share/applications
+  # copy the icon somewhere fixed so moving the folder dont break it
+  mkdir -p ~/.local/share/icons
+  cp assets/icon.png ~/.local/share/icons/simple-minecraft-launcher.png
   shortcut=~/.local/share/applications/simple-minecraft-launcher.desktop
   echo "[Desktop Entry]" > "$shortcut"
   echo "Type=Application" >> "$shortcut"
   echo "Name=Simple Minecraft Launcher (SL)" >> "$shortcut"
   echo "Keywords=SL;Minecraft;" >> "$shortcut"
   echo "Exec=\"$PWD/run.sh\"" >> "$shortcut"
-  echo "Icon=$PWD/assets/icon.png" >> "$shortcut"
+  echo "Icon=$HOME/.local/share/icons/simple-minecraft-launcher.png" >> "$shortcut"
   echo "Terminal=true" >> "$shortcut"
   echo "Categories=Game;" >> "$shortcut"
   # also put it on the desktop if there is one

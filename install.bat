@@ -21,7 +21,12 @@ choice /m "Have you already installed java 25 (minecraft 26.x) in the default fo
 if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.25.JDK --accept-package-agreements --accept-source-agreements
 
 choice /m "Interested in adding desktop shortcut with icon"
-if %errorlevel%==1 powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); if (-not (Test-Path $d)) { $d=[Environment]::GetFolderPath('Programs'); Write-Host 'Desktop folder not found the shortcut was added to the start menu instead.' }; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Simple Minecraft Launcher (SL).lnk'); $s.TargetPath='%~dp0run.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0assets\icon.ico'; $s.Save()"
+rem copy the icon somewhere fixed so moving the folder dont break it
+if %errorlevel%==1 (
+  mkdir "%LOCALAPPDATA%\SimpleLauncher" 2>nul
+  copy /y "%~dp0assets\icon.ico" "%LOCALAPPDATA%\SimpleLauncher\icon.ico" >nul
+  powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); if (-not (Test-Path $d)) { $d=[Environment]::GetFolderPath('Programs'); Write-Host 'Desktop folder not found the shortcut was added to the start menu instead.' }; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Simple Minecraft Launcher (SL).lnk'); $s.TargetPath='%~dp0run.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%LOCALAPPDATA%\SimpleLauncher\icon.ico'; $s.Save()"
+)
 
 explorer.exe "%~dp0."
 explorer.exe "%~dp0run.bat"
