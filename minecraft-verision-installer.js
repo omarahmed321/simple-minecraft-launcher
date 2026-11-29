@@ -594,7 +594,7 @@ async function removeProfile(profiles) {
   const toRemove = await p.select({
     message: "Which profile do you wanna remove ?",
     options: [
-      { value: "back", label: "← Back" },
+      { value: "back", label: "[back]" },
       ...profiles.map((saved) => ({
         value: saved,
         label: saved.name,
@@ -622,7 +622,7 @@ async function editSettings() {
   const name = await p.select({
     message: "which setting you wanna change ?",
     options: [
-      { value: "back", label: "← Back" },
+      { value: "back", label: "[back]" },
       ...Object.keys(DEFAULT_SETTINGS).map((name) => ({
         value: name,
         label: name,
@@ -773,13 +773,13 @@ if (profiles.length > 0) {
   profile = await p.select({
     message: "Choose a profile",
     options: [
-      { value: "remove", label: "remove profile (x)" },
+      { value: "remove", label: "[x] remove profile" },
       ...profiles.map((saved) => ({
         value: saved,
         label: saved.name,
         hint: `${saved.memory} GB`,
       })),
-      { value: "new", label: "+ create a new profile" },
+      { value: "new", label: "[+] create a new profile" },
     ],
   });
   exitIfCancelled(profile);
@@ -833,7 +833,7 @@ if (action === "modpack") {
   const pack = await p.select({
     message: "Choose a modpack",
     options: [
-      { value: "back", label: "← Back" },
+      { value: "back", label: "[back]" },
       ...packs.map((name) => ({ value: name, label: name })),
     ],
   });
@@ -862,7 +862,7 @@ const selectedVersion = packVersion
       placeholder: "write here the version",
       maxItems: VERSIONS_SHOWN_LIMIT,
       options: [
-        { value: "back", label: "← Back" },
+        { value: "back", label: "[back]" },
         ...shownVersions.map((version) => ({
           value: version,
           label: version.id,
