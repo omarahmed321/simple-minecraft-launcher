@@ -70,6 +70,15 @@ const RESET = "\x1b[39m";
 
 // don't edit it
 const BASE_DIR = import.meta.dirname;
+// windows drops spaces at the end of folder names so java cant find its own files
+const hasBadFolder = BASE_DIR.split(path.sep).some(
+  (part) => part !== part.trimEnd(),
+);
+if (hasBadFolder) {
+  console.log(
+    "Warning: a folder in the launcher path ends with a space so Java will not start. Move the launcher folder somewhere else.",
+  );
+}
 const MINECRAFT_DIR = path.join(BASE_DIR, ".minecraft");
 const PROFILES_PATH = path.join(BASE_DIR, "profiles.json");
 const VERIFIED_PATH = path.join(MINECRAFT_DIR, "verified.json");
@@ -465,16 +474,26 @@ function mavenToPath(name) {
   return `${group}/${artifact}/${version}/${artifact}-${version}.jar`;
 }
 
+// a java with missing files still has its release file so run it once to be sure
+function javaWorks(javaPath) {
+  const key = `java-${javaPath}`;
+  if (verified[key]) return true;
+  const works = spawnSync(javaPath, ["-version"]).status === 0;
+  if (works) verified[key] = true;
+  return works;
+}
 // looks for an installed java with the exact major version falls back to JAVA_PATH
 async function findJava(requiredJava) {
   const javaFile = platform === "win32" ? "java.exe" : "java";
   for (const baseDir of JAVA_SEARCH_DIRS) {
     if (!existsSync(baseDir)) continue;
+
     for (const folder of await readdir(baseDir)) {
       // a java still downloading is not ready yet
       if (folder.endsWith("-download")) continue;
       const javaPath = path.join(baseDir, folder, "bin", javaFile);
       if (!existsSync(javaPath)) continue;
+      if (!javaWorks(javaPath)) continue;
       const javaHome = path.join(baseDir, folder);
 
       // the release file is instant and starting java is only a backup for folders without it
@@ -1240,6 +1259,7 @@ minecraft.on("close", async (code) => {
     delete verified[assetsKey];
     delete verified[librariesKey];
     delete verified[nativesKey];
+    delete verified[`java-${javaPath}`];
     await writeFile(VERIFIED_PATH, JSON.stringify(verified));
 
     p.log.error(
