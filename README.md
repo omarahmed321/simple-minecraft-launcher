@@ -73,7 +73,7 @@ Run the Forge installer with the Java that matches the game, or it fails with `P
 
 ## Java
 
-The launcher picks the exact Java each version needs from `/usr/lib/jvm` (Linux), `C:\Program Files\Eclipse Adoptium` (Windows), or `.minecraft/runtime`. If it is missing, it offers to download it from Mojang (the same Java the official launcher uses) into `.minecraft/runtime/`.
+The launcher picks the exact Java each version needs from `/usr/lib/jvm` (Linux), `C:\Program Files\Eclipse Adoptium` (Windows), or `.minecraft/runtime`. If it is missing or broken, it offers to download it from Mojang (the same Java the official launcher uses) into `.minecraft/runtime/`.
 
 ---
 
@@ -84,6 +84,7 @@ Choose **Settings** in the menu, or edit `settings.json` next to the launcher.
 | Setting | Default | What it does |
 |---|---|---|
 | `JAVA_PATH` | `java` | Java used when the exact version is not found |
+| `AUTO_UPDATE` | `1` | Check for a new launcher version at startup, `0` turns it off |
 | `LIBRARY_FILES_DOWNLOAD_LIMIT` | `8` | Library files downloaded at the same time |
 | `ASSET_DOWNLOAD_LIMIT` | `16` | Asset files downloaded at the same time |
 | `INTRO_ANIMATION_TIME` | `1500` | Intro rainbow in ms, `0` turns it off |
@@ -124,6 +125,7 @@ If you move the launcher folder, the shortcut icon stays, but the shortcut itsel
 - **`Could not download ...`**: no internet or Mojang did not answer. Try again; finished files are kept.
 - **`needs Java <n>, but you have Java <m>`**: pick the version again and say yes to the Java download.
 - **`<version> needs <base>`** or **`<modpack> needs <loader>`**: install the version or mod loader named in the message.
-- **A version crashes for no clear reason**: use **repair an installed version**.
+- **A version crashes for no clear reason**: start it again, a crash makes the next launch check every file. If it still crashes, use **repair an installed version**.
+- **`could not find java.dll`** (Windows): a folder in the launcher path ends with a space, or the folder is inside OneDrive. Move the launcher folder to a normal place like `C:\Users\<you>\games`.
 - **`node: error while loading shared libraries`** (Arch / CachyOS): the system is only partly updated; run `sudo pacman -Syu`.
 - **`profiles.json` or `settings.json` has a mistake in it**: fix the file or delete it.
