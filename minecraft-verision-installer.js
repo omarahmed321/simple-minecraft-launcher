@@ -121,6 +121,14 @@ const RETRY_WAIT_MS = 1000;
 const MAX_MARGIN_LEFT = 40;
 const MAX_MARGIN_TOP = 20;
 
+// mojang's name for each system and cpu and the file type the natives come in
+const PLATFORMS = {
+  win32: { minecraftName: "windows", nativeExtension: ".dll" },
+  darwin: { minecraftName: "osx", nativeExtension: ".dylib" },
+  linux: { minecraftName: "linux", nativeExtension: ".so" },
+};
+const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
+
 // ============================================================================
 // going back and exiting
 // ============================================================================
@@ -722,36 +730,20 @@ const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
 const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 
-
 //------------------------------------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
 console.log();
 p.intro("Simple Launcher");
 
-//------------------------------------- Platform
+//------------------------------------- platform
 const platform = os.platform();
-const minecraftPlatform =
-  platform == "win32"
-    ? "windows"
-    : platform == "darwin"
-      ? "osx"
-      : platform == "linux"
-        ? "linux"
-        : null;
-if (!minecraftPlatform) {
+if (!PLATFORMS[platform]) {
   p.cancel("Your OS is not supported");
   process.exit(1);
 }
-const nativeExtension =
-  platform == "win32"
-    ? ".dll"
-    : platform == "darwin"
-      ? ".dylib"
-      : platform == "linux"
-        ? ".so"
-        : null;
-const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
+const minecraftPlatform = PLATFORMS[platform].minecraftName;
+const nativeExtension = PLATFORMS[platform].nativeExtension;
 const minecraftArch = ARCH_MAP[process.arch];
 
 //------------------------------------- Update Checking
