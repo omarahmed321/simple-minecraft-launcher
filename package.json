@@ -1,6 +1,6 @@
 {
   "name": "simple-minecraft-launcher",
-  "version": "0.5.7-alpha",
+  "version": "0.5.8-alpha",
   "description": "A minimal Minecraft Java Edition launcher written in Node.js",
   "type": "module",
   "main": "minecraft-verision-installer.js",
