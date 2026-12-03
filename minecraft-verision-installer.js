@@ -36,7 +36,7 @@ if (!canSwap && !process.env.LAUNCHER_CHILD) {
   let launcher;
   do {
     launcher = spawnSync(process.execPath, process.argv.slice(1), {
-      // this line makes the child related to the parent
+      // the child uses this same window instead of a hidden one
       stdio: "inherit",
       env: { ...process.env, LAUNCHER_CHILD: launcher ? "restart" : "first" },
     });
@@ -153,13 +153,44 @@ function exitIfCancelled(answer) {
   p.cancel("Cancelled");
   process.exit(0);
 }
+
+// ============================================================================
+// screen
+// ============================================================================
+
+function validMargin(name, value, max) {
+  if (Number.isInteger(value) && value >= 0 && value <= max) return value;
+  console.log(
+    `settings.json: ${name} must be a whole number from 0 to ${max}, using ${DEFAULT_SETTINGS[name]} instead.`,
+  );
+  return DEFAULT_SETTINGS[name];
+}
+
+// a new line or clack jumping back to the line start
+const LINE_START = /\n|\x1b\[1?G|\x1b\[999D/g;
+
+function printWithMargin(text, encoding, callback) {
+  const pushedText = String(text).replaceAll(
+    LINE_START,
+    (lineStart) => lineStart + margin,
+  );
+  return printOnScreen(pushedText, encoding, callback);
+}
+
+async function showAnimatedText(text, time) {
+  if (time === 0) return console.log(text);
+
+  const { default: chalkAnimation } = await import("chalk-animation");
+  const animation = chalkAnimation.rainbow(text);
+  await sleep(time);
+  animation.stop();
+}
+
 //--------- settings.json
-// creates settings.json with the defaults the first time
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
 }
 
-// a typo in settings.json would crash the launcher so show a clear message instead
 let savedSettings;
 try {
   savedSettings = JSON.parse(await readFile(SETTINGS_PATH, "utf8"));
@@ -198,30 +229,9 @@ if (existsSync(VERIFIED_PATH)) {
 // make the modpacks folder so people see where to put them
 await mkdir(MODPACKS_DIR, { recursive: true });
 //--------- margin
-// the 3 ways a printed line can start: a new line or clack jumping back to the line start
-
-// checks if margin is valid or not (mandatory to be here)
-function validMargin(name, value, max) {
-  if (Number.isInteger(value) && value >= 0 && value <= max) return value;
-  console.log(
-    `settings.json: ${name} must be a whole number from 0 to ${max}, using ${DEFAULT_SETTINGS[name]} instead.`,
-  );
-  return DEFAULT_SETTINGS[name];
-}
-
-const LINE_START = /\n|\x1b\[1?G|\x1b\[999D/g;
 
 const margin = " ".repeat(validMargin("MARGIN_LEFT", MARGIN_LEFT, 40));
 const printOnScreen = process.stdout.write.bind(process.stdout);
-
-// puts the margin at the start of every line then prints it
-function printWithMargin(text, encoding, callback) {
-  const pushedText = String(text).replaceAll(
-    LINE_START,
-    (lineStart) => lineStart + margin,
-  );
-  return printOnScreen(pushedText, encoding, callback);
-}
 
 process.stdout.write = printWithMargin;
 
@@ -579,16 +589,6 @@ async function downloadJava(component) {
   // all files are here now so it becomes the real java
   await rm(javaHome, { recursive: true, force: true });
   await rename(tempHome, javaHome);
-}
-
-// shows text with a moving rainbow or as plain text when time is 0
-async function showAnimatedText(text, time) {
-  if (time === 0) return console.log(text);
-
-  const { default: chalkAnimation } = await import("chalk-animation");
-  const animation = chalkAnimation.rainbow(text);
-  await sleep(time);
-  animation.stop();
 }
 
 // reads the saved profiles or an empty list the first time lol + error handling
