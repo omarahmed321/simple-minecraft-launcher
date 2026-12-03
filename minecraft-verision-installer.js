@@ -911,7 +911,12 @@ if (selectedVersion.url) {
 let jarId = selectedVersion.id;
 if (versionJson.inheritsFrom) {
   const parentId = versionJson.inheritsFrom;
-  const parentPath = path.join(MINECRAFT_DIR, "versions", parentId, `${parentId}.json`);
+  const parentPath = path.join(
+    MINECRAFT_DIR,
+    "versions",
+    parentId,
+    `${parentId}.json`,
+  );
   if (!existsSync(parentPath)) {
     await backToMenu(
       `${selectedVersion.id} needs ${parentId}. choose "install new version" and pick ${parentId}.`,
@@ -923,14 +928,17 @@ if (versionJson.inheritsFrom) {
 }
 const jarPath = path.join(MINECRAFT_DIR, "versions", jarId, `${jarId}.jar`);
 
+// versions without javaVersion are the old ones made for java 8
 const requiredJava = versionJson.javaVersion?.majorVersion ?? 8;
 p.log.info(`Required Java: ${requiredJava}`);
 const offlineUUID = getOfflineUUID(username);
-//------------------------------------- Version
 
+// ============================================================================
+// prepare
+// ============================================================================
+//------------------------------------- library list
 const libFiles = [];
 for (const lib of versionJson.libraries) {
-  // new technique early Exit reduce code complexity
   if (!isAllowed(lib.rules)) continue;
   if (!lib.downloads) {
     const baseUrl = lib.url ?? "https://libraries.minecraft.net/";
@@ -965,8 +973,7 @@ for (const lib of versionJson.libraries) {
     libFiles.push(file);
   }
 }
-//------------------------------------- Java Check
-
+//------------------------------------- java
 let javaPath = await findJava(requiredJava);
 // the exact java was not found so it offers to download it
 if (javaPath === JAVA_PATH) {
@@ -993,10 +1000,10 @@ if (installedJava < requiredJava) {
   );
 }
 
-//------------------------------------- Client.jar
+//------------------------------------- client.jar
 await mkdir(versionDir, { recursive: true });
 await mkdir(gameDir, { recursive: true });
-// launcher json for other instances
+// the forge installer refuses to run without this file
 const profilesPath = path.join(MINECRAFT_DIR, "launcher_profiles.json");
 if (!existsSync(profilesPath)) {
   await writeFile(profilesPath, JSON.stringify({ profiles: {} }));
@@ -1027,9 +1034,8 @@ if (jarId !== selectedVersion.id) {
   if (!existsSync(classpathJar)) await copyFile(jarPath, classpathJar);
 }
 
-//------------------------------------- Libraries
-
-// same as assets so a version checks its libraries only once
+//------------------------------------- libraries
+// a version checks its libraries only once
 const librariesKey = `libraries-${selectedVersion.id}`;
 if (!verified[librariesKey]) {
   await limiter(
@@ -1040,7 +1046,8 @@ if (!verified[librariesKey]) {
   );
   verified[librariesKey] = true;
 }
-//-------------------------------------Assets
+
+//------------------------------------- assets
 const indexPath = path.join(
   MINECRAFT_DIR,
   "assets",
@@ -1070,7 +1077,8 @@ if (!verified[assetsKey]) {
   verified[assetsKey] = true;
 }
 
-//-------------------------------------Legacy assets (versions before 1.7.3 look for files by name, not by hash)
+//------------------------------------- old assets
+// versions before 1.7.3 look for files by name not by hash
 let gameAssetsDir = `${MINECRAFT_DIR}/assets`;
 if (assetIndex.map_to_resources)
   gameAssetsDir = path.join(gameDir, "resources");
@@ -1098,33 +1106,20 @@ if (assetIndex.map_to_resources || assetIndex.virtual) {
   }
 }
 
-//-------------------------------------Natives
-const nativeLibFiles = libFiles.filter((file) => file.isNative);
-// ---------------------------------------------------------------------------------------------
-// now we have downloaded all the required files we need to do (extraction,manage launch arguments & class path ,launch the game )
-
-//-------------------------------------Extraction
-// make all the natives from .jar (zipped data) to .so files and more
-// natives come out of the jars only once for each version
+//------------------------------------- natives
+// natives are .dll or .so files packed inside jars so they come out once for each version
+const nativesDir = path.join(versionDir, "natives");
 const nativesKey = `natives-${selectedVersion.id}`;
 if (!verified[nativesKey]) {
-  for (const native of nativeLibFiles) {
-    const nativeJarPath = native.path;
-    const zip = new AdmZip(`${MINECRAFT_DIR}/libraries/${nativeJarPath}`);
-
-    const entries = zip.getEntries();
-    const filesWithoutFolders = entries.filter((entry) => {
-      return !entry.isDirectory;
-    });
-
-    const nativeFiles = filesWithoutFolders.filter((entry) => {
-      return entry.entryName.endsWith(nativeExtension);
-    });
-
+  for (const native of libFiles.filter((file) => file.isNative)) {
+    const zip = new AdmZip(path.join(LIBRARIES_DIR, native.path));
+    const nativeFiles = zip
+      .getEntries()
+      .filter((entry) => !entry.isDirectory && entry.entryName.endsWith(nativeExtension));
     for (const entry of nativeFiles) {
       // skip files that are already extracted from an earlier launch
-      if (existsSync(path.join(versionDir, "natives", entry.name))) continue;
-      zip.extractEntryTo(entry, `${versionDir}/natives`, false, true);
+      if (existsSync(path.join(nativesDir, entry.name))) continue;
+      zip.extractEntryTo(entry, nativesDir, false, true);
     }
   }
   verified[nativesKey] = true;
@@ -1186,7 +1181,7 @@ const replacements = {
   "${classpath_separator}": path.delimiter,
   "${user_properties}": "{}",
   "${classpath}": classpathValue,
-  "${natives_directory}": `${versionDir}/natives`,
+    "${natives_directory}": nativesDir,
   "${launcher_name}": "OmarsCustomLauncher",
   "${launcher_version}": "1.0",
 
