@@ -474,6 +474,182 @@ async function downloadJava(component) {
   await rename(tempHome, javaHome);
 }
 
+// ============================================================================
+// profiles
+// ============================================================================
+async function loadProfiles() {
+  if (!existsSync(PROFILES_PATH)) return [];
+  try {
+    const data = JSON.parse(await readFile(PROFILES_PATH, "utf8"));
+    return data.profiles;
+  } catch {
+    console.log(
+      "profiles.json has a mistake in it. fix it or delete it to start with no profiles.",
+    );
+    process.exit(1);
+  }
+}
+
+async function saveProfiles(profiles) {
+  await writeFile(PROFILES_PATH, JSON.stringify({ profiles }, null, 2));
+}
+
+async function createProfile(profiles) {
+  const name = await p.text({
+    message: "The name of the user in the game?",
+    placeholder: "Steve",
+    validate: (value) => {
+      if (!/^\w{3,16}$/.test(value)) {
+        return "username must be 3-16 characters, letters, numbers, and u can use _";
+      }
+    },
+  });
+  exitIfCancelled(name);
+
+  const memoryAnswer = await p.text({
+    message:
+      "How much memory u wanna the game allocate (write number for example 3)?",
+    placeholder: "3",
+    validate: (value) => {
+      // Number ignores spaces so " 3 " still counts
+      const number = Number(value);
+      if (!Number.isInteger(number) || number < 1 || number > 32) {
+        return "Memory must be a whole number between 1 and 32";
+      }
+    },
+  });
+  exitIfCancelled(memoryAnswer);
+
+  const profile = { name, memory: Number(memoryAnswer) };
+  profiles.push(profile);
+  await saveProfiles(profiles);
+  p.log.success(`Profile "${name}" saved`);
+  return profile;
+}
+
+async function removeProfile(profiles) {
+  const toRemove = await p.select({
+    message: "Which profile do you wanna remove ?",
+    options: [
+      { value: "back", label: "[back]" },
+      ...profiles.map((saved) => ({
+        value: saved,
+        label: saved.name,
+        hint: `${saved.memory} GB`,
+      })),
+    ],
+  });
+  if (p.isCancel(toRemove) || toRemove === "back") return;
+
+  const isSure = await p.confirm({
+    message: `Delete "${toRemove.name}" ?`,
+    initialValue: false,
+  });
+  if (p.isCancel(isSure) || !isSure) return;
+
+  const remaining = profiles.filter((saved) => saved !== toRemove);
+  await saveProfiles(remaining);
+  p.log.success(`Profile "${toRemove.name}" removed`);
+}
+
+// offline servers know a player by this uuid so the same name always gets the same one
+function getOfflineUUID(username) {
+  const hash = crypto
+    .createHash("md5")
+    .update(`OfflinePlayer:${username}`)
+    .digest();
+
+  // marks it as a version 3 uuid the same way minecraft does
+  hash[6] = (hash[6] & 0x0f) | 0x30;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+
+  const hex = hash.toString("hex");
+  return `${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}`;
+}
+
+// ============================================================================
+// settings menu
+// ============================================================================
+// returns false when the person is done so the loop stops
+async function editSettings() {
+  const currentSettings = { ...DEFAULT_SETTINGS, ...savedSettings };
+
+  const name = await p.select({
+    message: "which setting you wanna change ?",
+    options: [
+      { value: "back", label: "[back]" },
+      ...Object.keys(DEFAULT_SETTINGS).map((name) => ({
+        value: name,
+        label: name,
+        hint: String(currentSettings[name]),
+      })),
+    ],
+  });
+  if (p.isCancel(name) || name === "back") return false;
+  // download limits need at least 1 or nothing would download
+  let min = 0;
+  if (name.endsWith("_LIMIT")) min = 1;
+  // clack never shows a list shorter than 5 rows
+  if (name === "VERSIONS_SHOWN_LIMIT") min = 5;
+
+  const value = await p.text({
+    message: `New value for ${name}`,
+    initialValue: String(currentSettings[name]),
+    validate: (text) => {
+      if (name === "JAVA_PATH") {
+        if (!text?.trim()) return "write a java path or just java";
+        return;
+      }
+      const number = Number(text);
+      if (!Number.isInteger(number) || number < min) {
+        return `must be a whole number from ${min} and up`;
+      }
+      if (name === "AUTO_UPDATE" && number > 1) return "1 is on and 0 is off";
+    },
+  });
+  if (p.isCancel(value)) return true;
+
+  currentSettings[name] = name === "JAVA_PATH" ? value.trim() : Number(value);
+  await writeFile(SETTINGS_PATH, JSON.stringify(currentSettings, null, 2));
+  p.log.success(`${name} saved`);
+  // the next edit starts from this one or it would bring back the old value
+  savedSettings = currentSettings;
+  return true;
+}
+
+// ============================================================================
+// launcher updates
+// ============================================================================
+// null means no internet so the launcher just keeps going
+async function getLatestVersion() {
+  try {
+    const response = await fetch(UPDATE_PACKAGE_URL, {
+      // a stuck connection would freeze the launcher forever without this
+      signal: AbortSignal.timeout(10000),
+    });
+    const latestPackage = await response.json();
+    return latestPackage.version;
+  } catch {
+    return null;
+  }
+}
+
+// unpacks the newest launcher from github over the current files
+async function updateLauncher() {
+  const response = await checkDownloading(UPDATE_ZIP_URL);
+  const zip = new AdmZip(Buffer.from(await response.arrayBuffer()));
+  for (const entry of zip.getEntries()) {
+    if (entry.isDirectory) continue;
+    // every file in the zip is inside one top folder so drop that folder from the path
+    const relativePath = entry.entryName.split("/").slice(1).join("/");
+    // windows keeps reading run.bat while it runs so changing it now could break the window
+    if (relativePath === "run.bat") continue;
+    const targetFolder = path.join(BASE_DIR, path.dirname(relativePath));
+    // false skips the zip folders and true writes over the old file
+    zip.extractEntryTo(entry, targetFolder, false, true);
+  }
+}
+
 //--------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
@@ -565,21 +741,6 @@ const nativeExtension =
 const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
 const minecraftArch = ARCH_MAP[process.arch];
 
-//  function makes a 128 bit hash uuid for every different user
-function getOfflineUUID(username) {
-  const hash = crypto
-    .createHash("md5")
-    .update(`OfflinePlayer:${username}`)
-    .digest();
-
-  hash[6] = (hash[6] & 0x0f) | 0x30;
-  hash[8] = (hash[8] & 0x3f) | 0x80;
-
-  const hex = hash.toString("hex");
-
-  return `${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}`;
-}
-
 // function that has regex replaces the arguments ${im here} replaces im here with the replacements table
 function applyReplacements(argument) {
   return argument.replace(/\$\{(\w+)\}/g, (placeholder) => {
@@ -587,167 +748,7 @@ function applyReplacements(argument) {
       ? replacements[placeholder]
       : placeholder;
   });
-}
-
-// reads the saved profiles or an empty list the first time lol + error handling
-async function loadProfiles() {
-  if (!existsSync(PROFILES_PATH)) return [];
-  try {
-    const data = JSON.parse(await readFile(PROFILES_PATH, "utf8"));
-    return data.profiles;
-  } catch {
-    console.log(
-      "profiles.json has a mistake in it. fix it or delete it to start with no profiles.",
-    );
-    process.exit(1);
-  }
-}
-
-// saves the profiles list to profiles.json
-async function saveProfiles(profiles) {
-  await writeFile(PROFILES_PATH, JSON.stringify({ profiles }, null, 2));
-}
-
-// asks for a name and memory, saves them as a new profile, and returns it
-async function createProfile(profiles) {
-  const name = await p.text({
-    message: "The name of the user in the game?",
-    placeholder: "Steve",
-    validate: (value) => {
-      if (!/^\w{3,16}$/.test(value)) {
-        return "username must be 3-16 characters, letters, numbers, and u can use _";
-      }
-    },
-  });
-  exitIfCancelled(name);
-
-  const memAnswer = await p.text({
-    message:
-      "How much memory u wanna the game allocate (write number for example 3)?",
-    placeholder: "3",
-    validate: (value) => {
-      // transforming value to number cuz the spaces
-      const number = Number(value);
-      if (!Number.isInteger(number) || number < 1 || number > 32) {
-        return "Memory must be a whole number between 1 and 32";
-      }
-    },
-  });
-  exitIfCancelled(memAnswer);
-
-  const profile = { name: name, memory: Number(memAnswer) };
-  profiles.push(profile);
-  await saveProfiles(profiles);
-  p.log.success(`Profile "${name}" saved`);
-  return profile;
-}
-
-// lets the user pick a profile and deletes it after asking to be sure
-async function removeProfile(profiles) {
-  const toRemove = await p.select({
-    message: "Which profile do you wanna remove ?",
-    options: [
-      { value: "back", label: "[back]" },
-      ...profiles.map((saved) => ({
-        value: saved,
-        label: saved.name,
-        hint: `${saved.memory} GB`,
-      })),
-    ],
-  });
-  if (p.isCancel(toRemove) || toRemove === "back") return;
-
-  const isSure = await p.confirm({
-    message: `Delete "${toRemove.name}" ?`,
-    initialValue: false,
-  });
-  if (p.isCancel(isSure) || !isSure) return;
-
-  const remaining = profiles.filter((saved) => saved !== toRemove);
-  await saveProfiles(remaining);
-  p.log.success(`Profile "${toRemove.name}" removed`);
-}
-
-// lets the user change one setting from inside the launcher and saves it to settings.json
-async function editSettings() {
-  const currentSettings = { ...DEFAULT_SETTINGS, ...savedSettings };
-
-  const name = await p.select({
-    message: "which setting you wanna change ?",
-    options: [
-      { value: "back", label: "[back]" },
-      ...Object.keys(DEFAULT_SETTINGS).map((name) => ({
-        value: name,
-        label: name,
-        hint: String(currentSettings[name]),
-      })),
-    ],
-  });
-  if (p.isCancel(name) || name === "back") return false;
-  // download limits need at least 1 or nothing would download
-  let min = 0;
-  if (name.endsWith("_LIMIT")) min = 1;
-  // clack never shows a list shorter than 5 rows
-  if (name === "VERSIONS_SHOWN_LIMIT") min = 5;
-
-  const value = await p.text({
-    message: `New value for ${name}`,
-    initialValue: String(currentSettings[name]),
-    validate: (text) => {
-      if (name === "JAVA_PATH") {
-        if (!text || text.trim() === "")
-          return "write a java path or just java";
-        return;
-      }
-      const number = Number(text);
-      if (!Number.isInteger(number) || number < min) {
-        return `must be a whole number from ${min} and up`;
-      }
-      if (name === "AUTO_UPDATE" && number > 1) return "1 is on and 0 is off";
-    },
-  });
-  if (p.isCancel(value)) return true;
-
-  currentSettings[name] = name === "JAVA_PATH" ? value.trim() : Number(value);
-  await writeFile(SETTINGS_PATH, JSON.stringify(currentSettings, null, 2));
-  p.log.success(`${name} saved`);
-  savedSettings = currentSettings;
-  return true;
-}
-
-// returns the newest version number on GitHub or null with no internet
-async function getLatestVersion() {
-  try {
-    const response = await fetch(UPDATE_PACKAGE_URL, {
-      signal: AbortSignal.timeout(10000),
-    });
-    const latestPackage = await response.json();
-    return latestPackage.version;
-  } catch {
-    return null;
-  }
-}
-
-// downloads the newest launcher from GitHub and unpacks it over the current files
-async function updateLauncher() {
-  const response = await checkDownloading(UPDATE_ZIP_URL);
-  const zip = new AdmZip(Buffer.from(await response.arrayBuffer()));
-  for (const entry of zip.getEntries()) {
-    if (entry.isDirectory) continue;
-    // every file in the zip is inside one top folder so drop that folder from the path
-    const relativePath = entry.entryName.split("/").slice(1).join("/");
-    // windows keeps reading run.bat while it runs so changing it now could break the window
-    if (relativePath === "run.bat") continue;
-    zip.extractEntryTo(
-      entry,
-      path.join(BASE_DIR, path.dirname(relativePath)),
-      false,
-      true,
-    );
-  }
-}
-
-//-------- Update Checking
+} //-------- Update Checking
 // checks if there is a newier version
 const localPackage = JSON.parse(
   await readFile(path.join(BASE_DIR, "package.json"), "utf8"),
