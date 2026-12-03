@@ -118,6 +118,8 @@ const JAVA_RUNTIME_PLATFORMS = {
 const LIBRARIES_DIR = path.join(MINECRAFT_DIR, "libraries");
 const DOWNLOAD_TRIES = 3;
 const RETRY_WAIT_MS = 1000;
+const MAX_MARGIN_LEFT = 40;
+const MAX_MARGIN_TOP = 20;
 
 // ============================================================================
 // going back and exiting
@@ -650,6 +652,9 @@ async function updateLauncher() {
   }
 }
 
+// ============================================================================
+// start
+// ============================================================================
 //------------------------------------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
@@ -687,29 +692,37 @@ if (existsSync(VERIFIED_PATH)) {
   try {
     verified = JSON.parse(await readFile(VERIFIED_PATH, "utf8"));
   } catch {
+    // a broken verified.json only means checking every file again
     verified = {};
   }
 }
 // make the modpacks folder so people see where to put them
 await mkdir(MODPACKS_DIR, { recursive: true });
+
 //------------------------------------- margin
-
-const margin = " ".repeat(validMargin("MARGIN_LEFT", MARGIN_LEFT, 40));
+const margin = " ".repeat(
+  validMargin("MARGIN_LEFT", MARGIN_LEFT, MAX_MARGIN_LEFT),
+);
+// the real write is kept so printWithMargin can still print after adding the margin
 const printOnScreen = process.stdout.write.bind(process.stdout);
-
 process.stdout.write = printWithMargin;
 
 // a fresh screen after settings back or a game instead of piling up under the old one
 if (isRestart) console.clear();
+process.stdout.write(
+  "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
+);
+process.stdout.write(
+  "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
+);
 
-process.stdout.write("\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, 20)));
-// check if its the developer or someone got it using gitclone
+// a git copy has unsaved work that the update zip would overwrite
 const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
-
-// 0 turns the update check off for people who want the fastest start
-// starts asking github now so it runs while the animation plays
+// starts asking github now so it runs while the intro plays
 const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
+
+
 //------------------------------------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
@@ -740,7 +753,6 @@ const nativeExtension =
         : null;
 const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
 const minecraftArch = ARCH_MAP[process.arch];
-
 
 //------------------------------------- Update Checking
 // checks if there is a newier version
