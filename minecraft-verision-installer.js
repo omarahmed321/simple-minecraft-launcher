@@ -116,6 +116,9 @@ const JAVA_RUNTIME_PLATFORMS = {
 };
 
 const LIBRARIES_DIR = path.join(MINECRAFT_DIR, "libraries");
+const VERSIONS_DIR = path.join(MINECRAFT_DIR, "versions");
+const INSTANCES_DIR = path.join(MINECRAFT_DIR, "instances");
+const ASSETS_DIR = path.join(MINECRAFT_DIR, "assets");
 const DOWNLOAD_TRIES = 3;
 const RETRY_WAIT_MS = 1000;
 const MAX_MARGIN_LEFT = 40;
@@ -313,7 +316,7 @@ async function downloadAsset([, asset]) {
   const hashPath = `${asset.hash.substring(0, 2)}/${asset.hash}`;
   await downloadFile(
     `${ASSETS_URL}/${hashPath}`,
-    path.join(MINECRAFT_DIR, "assets", "objects", hashPath),
+    path.join(ASSETS_DIR, "objects", hashPath),
     asset.hash,
   );
 }
@@ -322,12 +325,11 @@ async function downloadAsset([, asset]) {
 // versions
 // ============================================================================
 async function getInstalledVersions() {
-  const versionsDir = path.join(MINECRAFT_DIR, "versions");
-  if (!existsSync(versionsDir)) return [];
-  const folders = await readdir(versionsDir);
+  if (!existsSync(VERSIONS_DIR)) return [];
+  const folders = await readdir(VERSIONS_DIR);
   // a folder without its json is a broken or half installed version
   return folders.filter((id) =>
-    existsSync(path.join(versionsDir, id, `${id}.json`)),
+    existsSync(path.join(VERSIONS_DIR, id, `${id}.json`)),
   );
 }
 
@@ -702,13 +704,13 @@ async function deleteMenu() {
   if (choice.isModpack) {
     await deleteFolder(path.join(MODPACKS_DIR, choice.name));
   } else {
-    await deleteFolder(path.join(MINECRAFT_DIR, "versions", choice.name));
+    await deleteFolder(path.join(VERSIONS_DIR, choice.name));
     const deleteWorlds = await p.confirm({
       message: "Delete its worlds and mods too ?",
       initialValue: false,
     });
     if (!p.isCancel(deleteWorlds) && deleteWorlds) {
-      await deleteFolder(path.join(MINECRAFT_DIR, "instances", choice.name));
+      await deleteFolder(path.join(INSTANCES_DIR, choice.name));
     }
   }
   p.log.success(`${choice.name} deleted`);
@@ -953,7 +955,7 @@ if (action === "modpack") {
     const { minecraft } = await readJson(manifestPath);
     const loader = minecraft.modLoaders[0].id;
     packVersion = getPackVersionId(minecraft.version, loader);
-    if (!existsSync(path.join(MINECRAFT_DIR, "versions", packVersion))) {
+    if (!existsSync(path.join(VERSIONS_DIR, packVersion))) {
       await backToMenu(
         `${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it first.`,
       );
@@ -981,10 +983,9 @@ const selectedVersion = packVersion
 if (selectedVersion === "back") restartLauncher();
 exitIfCancelled(selectedVersion);
 
-const versionDir = path.join(MINECRAFT_DIR, "versions", selectedVersion.id);
+const versionDir = path.join(VERSIONS_DIR, selectedVersion.id);
 // a modpack plays from its own folder and a normal version from instances
-const gameDir =
-  modpackDir ?? path.join(MINECRAFT_DIR, "instances", selectedVersion.id);
+const gameDir = modpackDir ?? path.join(INSTANCES_DIR, selectedVersion.id);
 let versionJson;
 if (selectedVersion.url) {
   versionJson = await getVersionJson(selectedVersion.url);
@@ -995,12 +996,7 @@ if (selectedVersion.url) {
 let jarId = selectedVersion.id;
 if (versionJson.inheritsFrom) {
   const parentId = versionJson.inheritsFrom;
-  const parentPath = path.join(
-    MINECRAFT_DIR,
-    "versions",
-    parentId,
-    `${parentId}.json`,
-  );
+  const parentPath = path.join(VERSIONS_DIR, parentId, `${parentId}.json`);
   if (!existsSync(parentPath)) {
     await backToMenu(
       `${selectedVersion.id} needs ${parentId}. choose "install new version" and pick ${parentId}.`,
@@ -1010,7 +1006,7 @@ if (versionJson.inheritsFrom) {
   versionJson = mergeVersionJson(parentJson, versionJson);
   jarId = parentId;
 }
-const jarPath = path.join(MINECRAFT_DIR, "versions", jarId, `${jarId}.jar`);
+const jarPath = path.join(VERSIONS_DIR, jarId, `${jarId}.jar`);
 
 // versions without javaVersion are the old ones made for java 8
 const requiredJava = versionJson.javaVersion?.majorVersion ?? 8;
@@ -1133,8 +1129,7 @@ if (!verified[librariesKey]) {
 
 //------------------------------------- assets
 const indexPath = path.join(
-  MINECRAFT_DIR,
-  "assets",
+  ASSETS_DIR,
   "indexes",
   `${versionJson.assetIndex.id}.json`,
 );
@@ -1163,24 +1158,18 @@ if (!verified[assetsKey]) {
 
 //------------------------------------- old assets
 // versions before 1.7.3 look for files by name not by hash
-let gameAssetsDir = `${MINECRAFT_DIR}/assets`;
+let gameAssetsDir = ASSETS_DIR;
 if (assetIndex.map_to_resources)
   gameAssetsDir = path.join(gameDir, "resources");
 if (assetIndex.virtual)
-  gameAssetsDir = path.join(
-    MINECRAFT_DIR,
-    "assets",
-    "virtual",
-    versionJson.assetIndex.id,
-  );
+  gameAssetsDir = path.join(ASSETS_DIR, "virtual", versionJson.assetIndex.id);
 
 if (assetIndex.map_to_resources || assetIndex.virtual) {
   for (const [assetPath, asset] of assetList) {
     const target = path.join(gameAssetsDir, assetPath);
     if (existsSync(target)) continue;
     const hashFile = path.join(
-      MINECRAFT_DIR,
-      "assets",
+      ASSETS_DIR,
       "objects",
       asset.hash.substring(0, 2),
       asset.hash,
@@ -1246,7 +1235,7 @@ const replacements = {
   "${auth_uuid}": offlineUUID,
   "${auth_access_token}": "0",
   "${clientid}": "0",
-  "${assets_root}": `${MINECRAFT_DIR}/assets`,
+  "${assets_root}": ASSETS_DIR,
   "${game_assets}": gameAssetsDir,
   "${auth_session}": "0",
   "${auth_xuid}": "",
