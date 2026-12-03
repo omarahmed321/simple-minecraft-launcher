@@ -224,18 +224,14 @@ async function checkDownloading(url) {
     try {
       const response = await fetch(url);
       if (response.ok) return response;
-    } catch {
-      // no internet or the server did not answer so it tries again
-    }
+    } catch {}
     if (attempt < 3) await sleep(1000 * attempt);
   }
-  // still failing after 3 tries so it goes back to the menu instead of crashing
   await backToMenu(
     `Could not download ${path.basename(url)}. Check your internet and try again.`,
   );
 }
 
-// skips hashing when the file passed before and did not change
 async function checkSha1(filePath, expectedSha1) {
   if (!existsSync(filePath)) return false;
   // no sha1 to compare with so being there is enough
@@ -265,7 +261,7 @@ async function downloadFile(url, filePath, sha1) {
   if (await checkSha1(filePath, sha1)) return;
   const response = await checkDownloading(url);
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, Buffer.from(await response.arrayBuffer()));
+  await writeFile(filePath, response.body);
   // checks the new file once so a broken download is caught and a good one is saved in verified.json
   if (!(await checkSha1(filePath, sha1))) {
     await backToMenu(
@@ -274,8 +270,8 @@ async function downloadFile(url, filePath, sha1) {
   }
 }
 
-// forge makes some libraries itself so they have no url
 async function downloadLibrary(file) {
+  // forge makes some libraries itself so they have no url
   if (!file.url) return;
   await downloadFile(
     file.url,
@@ -422,7 +418,6 @@ function isAllowed(rules) {
   return allowed;
 }
 
-
 // turns a full java version like 1.8.0_392 or 21.0.5 into its main number 8 or 21
 function parseJavaVersion(versionText) {
   const parts = versionText.split(".");
@@ -482,8 +477,6 @@ async function getVersionJson(versionUrl) {
   const json = await response.json();
   return json;
 }
-
-
 
 // returns the name of folders in directory
 async function getInstalledVersions() {
