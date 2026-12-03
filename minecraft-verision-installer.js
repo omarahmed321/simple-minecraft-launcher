@@ -369,6 +369,21 @@ function isAllowed(rules) {
   }
   return allowed;
 }
+
+// plain arguments always count and the ones with rules only on the right system
+function collectArguments(list) {
+  const result = [];
+  for (const argument of list) {
+    if (typeof argument === "string") {
+      result.push(argument);
+    } else if (isAllowed(argument.rules)) {
+      // value is one argument or a list of them
+      if (Array.isArray(argument.value)) result.push(...argument.value);
+      else result.push(argument.value);
+    }
+  }
+  return result;
+}
 // turns a maven name into its file path
 // org.lwjgl:lwjgl:3.3.3 -> org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar
 function mavenToPath(name) {
@@ -1115,7 +1130,10 @@ if (!verified[nativesKey]) {
     const zip = new AdmZip(path.join(LIBRARIES_DIR, native.path));
     const nativeFiles = zip
       .getEntries()
-      .filter((entry) => !entry.isDirectory && entry.entryName.endsWith(nativeExtension));
+      .filter(
+        (entry) =>
+          !entry.isDirectory && entry.entryName.endsWith(nativeExtension),
+      );
     for (const entry of nativeFiles) {
       // skip files that are already extracted from an earlier launch
       if (existsSync(path.join(nativesDir, entry.name))) continue;
@@ -1125,63 +1143,33 @@ if (!verified[nativesKey]) {
   verified[nativesKey] = true;
 }
 
-//-------------------------------------Classpath
-const libPaths = libFiles.map((file) => {
-  return `${MINECRAFT_DIR}/libraries/${file.path}`;
-});
-const classpath = [classpathJar, ...libPaths];
-const classpathValue = classpath.join(path.delimiter);
-
-//-------------------------------------JvmArguments and GameArguments
-const jvmArguments = [];
-const gameArguments = [];
+//------------------------------------- classpath
+// every jar the game needs in one string split by ; on windows and : on linux
+const libPaths = libFiles.map((file) => path.join(LIBRARIES_DIR, file.path));
+const classpathValue = [classpathJar, ...libPaths].join(path.delimiter);
+//------------------------------------- arguments
+let jvmArguments;
+let gameArguments;
 if (versionJson.arguments) {
-  for (const argument of versionJson.arguments.jvm) {
-    if (typeof argument === "string") jvmArguments.push(argument);
-    if (typeof argument === "object") {
-      const allowed = isAllowed(argument.rules);
-
-      if (allowed) {
-        if (Array.isArray(argument.value)) jvmArguments.push(...argument.value);
-        else jvmArguments.push(argument.value);
-      }
-    }
-  }
-
-  for (const argument of versionJson.arguments.game) {
-    if (typeof argument === "string") {
-      gameArguments.push(argument);
-    }
-
-    if (typeof argument === "object") {
-      const allowed = isAllowed(argument.rules);
-
-      if (allowed) {
-        if (Array.isArray(argument.value)) {
-          gameArguments.push(...argument.value);
-        } else {
-          gameArguments.push(argument.value);
-        }
-      }
-    }
-  }
+  jvmArguments = collectArguments(versionJson.arguments.jvm);
+  gameArguments = collectArguments(versionJson.arguments.game);
 } else {
-  const oldVersionsArguments = [
+  // versions before 1.13 have one arguments string and no jvm list
+  jvmArguments = [
     "-Djava.library.path=${natives_directory}",
     "-cp",
     "${classpath}",
   ];
-  jvmArguments.push(...oldVersionsArguments);
-  const oldGameArguments = versionJson.minecraftArguments.split(" ");
-  gameArguments.push(...oldGameArguments);
+  gameArguments = versionJson.minecraftArguments.split(" ");
 }
-//-------------------------------------Replacements
+
+//------------------------------------- replacements
 const replacements = {
-  "${library_directory}": `${MINECRAFT_DIR}/libraries`,
+  "${library_directory}": LIBRARIES_DIR,
   "${classpath_separator}": path.delimiter,
   "${user_properties}": "{}",
   "${classpath}": classpathValue,
-    "${natives_directory}": nativesDir,
+  "${natives_directory}": nativesDir,
   "${launcher_name}": "OmarsCustomLauncher",
   "${launcher_version}": "1.0",
 
@@ -1220,8 +1208,7 @@ const javaArguments = [
   ...finalGameArguments,
 ];
 
-//-------------------------------------verified.json save
-// save the checked files so the next launch skips hashing them
+//------------------------------------- save checked files
 await writeFile(VERIFIED_PATH, JSON.stringify(verified));
 
 // after installing ask first since the user may only want the files ready for later
@@ -1232,10 +1219,11 @@ if (action === "install") {
   if (p.isCancel(wantsToPlay) || !wantsToPlay) restartLauncher();
 }
 
-//-------------------------------------outro lines with clack
+// ============================================================================
+// launch
+// ============================================================================
 p.outro("Launching");
 await showAnimatedText("Yo Have Fun", OUTRO_ANIMATION_TIME);
-//-------------------------------------Launch
 const minecraft = spawn(javaPath, javaArguments, {
   cwd: gameDir,
   stdio: "inherit",
