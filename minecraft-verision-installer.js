@@ -36,15 +36,13 @@ if (!canSwap && !process.env.LAUNCHER_CHILD) {
   let launcher;
   do {
     launcher = spawnSync(process.execPath, process.argv.slice(1), {
-      // this line makes the child related to the parent 
+      // this line makes the child related to the parent
       stdio: "inherit",
       env: { ...process.env, LAUNCHER_CHILD: launcher ? "restart" : "first" },
     });
   } while (launcher.status === 2);
   process.exit(launcher.status ?? 0);
 }
-
-
 
 // ============================================================================
 // constants
@@ -115,8 +113,6 @@ const JAVA_RUNTIME_PLATFORMS = {
   "win32-ia32": "windows-x86",
   "win32-arm64": "windows-arm64",
 };
-
-
 
 // ============================================================================
 // going back and exiting
@@ -354,8 +350,6 @@ async function checkDownloading(url) {
     `Could not download ${path.basename(url)}. Check your internet and try again.`,
   );
 }
-
-
 
 // checks a file against its sha1 but skips the hashing when it passed before and did not change since
 async function checkSha1(filePath, expectedSha1) {
@@ -754,7 +748,6 @@ async function updateLauncher() {
     );
   }
 }
-
 
 // each loader names its installed version in its own way
 function getPackVersionId(minecraftVersion, loader) {
