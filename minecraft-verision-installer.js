@@ -21,13 +21,11 @@ import {
 // ============================================================================
 // restart manager
 // ============================================================================
-// the name in btop and taskmanager and only the window title on windows
-process.title = "simple-launcher";
 
+process.title = "simple-launcher";
 // linux and mac can swap the launcher with a fresh copy so no manager is needed
 const canSwap =
   process.platform !== "win32" && typeof process.execve === "function";
-
 // true when the launcher opens again after a game or back
 const isRestart = process.env.LAUNCHER_CHILD === "restart";
 
@@ -155,7 +153,7 @@ function exitIfCancelled(answer) {
 }
 
 // ============================================================================
-// screen
+// printing
 // ============================================================================
 
 function validMargin(name, value, max) {
