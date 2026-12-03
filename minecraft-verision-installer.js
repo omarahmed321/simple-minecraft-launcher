@@ -128,10 +128,7 @@ function restartLauncher() {
     process.execve(
       process.execPath,
       [process.execPath, ...process.argv.slice(1)],
-      {
-        ...process.env,
-        LAUNCHER_CHILD: "restart",
-      },
+      { ...process.env, LAUNCHER_CHILD: "restart" },
     );
   }
   process.exit(RESTART_EXIT_CODE);
@@ -139,20 +136,17 @@ function restartLauncher() {
 
 // waits so the person can read the error before going back
 async function waitForEnter() {
-  const answer = await p.text({
-    message: "Press Enter to go back to the menu",
-  });
+  const answer = await p.text({ message: "Press Enter to go back to the menu" });
   exitIfCancelled(answer);
 }
 
-// shows what went wrong for 3 seconds so it can be read then goes back to the menu
 async function backToMenu(message) {
   p.cancel(message);
   await waitForEnter();
   restartLauncher();
 }
 
-// closes the launcher when the user presses ctrl+c at a question
+// ctrl+c at any question closes the launcher
 function exitIfCancelled(answer) {
   if (!p.isCancel(answer)) return;
   p.cancel("Cancelled");
@@ -162,7 +156,6 @@ function exitIfCancelled(answer) {
 // ============================================================================
 // printing
 // ============================================================================
-
 function validMargin(name, value, max) {
   if (Number.isInteger(value) && value >= 0 && value <= max) return value;
   console.log(
@@ -175,11 +168,11 @@ function validMargin(name, value, max) {
 const LINE_START = /\n|\x1b\[1?G|\x1b\[999D/g;
 
 function printWithMargin(text, encoding, callback) {
-  const pushedText = String(text).replaceAll(
+  const textWithMargin = String(text).replaceAll(
     LINE_START,
     (lineStart) => lineStart + margin,
   );
-  return printOnScreen(pushedText, encoding, callback);
+  return printOnScreen(textWithMargin, encoding, callback);
 }
 
 async function showAnimatedText(text, time) {
@@ -190,7 +183,6 @@ async function showAnimatedText(text, time) {
   await sleep(time);
   animation.stop();
 }
-
 // ============================================================================
 // downloads
 // ============================================================================
