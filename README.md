@@ -25,7 +25,7 @@ curl -L -o launcher.zip https://github.com/omarahmed321/simple-minecraft-launche
 
 **Without a terminal:** click **Code → Download ZIP** on this page, extract it, and run `install.bat` (Windows) or `./install.sh` (Linux).
 
-The setup script installs **Node.js** if it is missing, asks which of **Java 8, 17, 21, and 25** you already have, installs the rest, and offers a desktop shortcut. After that, start the launcher with **`run.bat`** (Windows) or **`run.sh`** (Linux). If Node.js is missing or broken, the run script downloads it next to the launcher on its own.
+The setup script installs **Node.js** if it is missing, asks which of **Java 8, 17, 21, and 25** you already have, installs the rest, and offers a desktop shortcut (a copy of it is also put inside the launcher folder). After that, start the launcher with **`run.bat`** (Windows) or **`run.sh`** (Linux). If Node.js is missing or broken, the run script downloads it next to the launcher on its own.
 
 **Updates:** the launcher checks for a new version at startup and asks before updating. A `git clone` copy is never auto-updated; use `git pull` and `npm install`.
 
@@ -34,20 +34,23 @@ The setup script installs **Node.js** if it is missing, asks which of **Java 8, 
 ## Usage
 
 ```
-◇  Choose a profile           (or + create a new profile, remove profile)
+◇  Choose a profile             (or [+] create a new profile, [x] remove profile)
 ◇  What do you wanna do ?
-   run an installed version   versions already in .minecraft, Fabric / Forge / NeoForge included
-   run a modpack              a ready modpack folder (see Modpacks)
-   install new version        any official version or snapshot
+   run an installed version     versions already in .minecraft, Fabric / Forge / NeoForge included
+   run a modpack                a ready modpack folder (see Modpacks)
+   install new version          any official version or snapshot
    repair an installed version  checks every file again and fixes broken ones
+   delete a version or modpack  removes the ones you do not need anymore
    Settings
    Exit
-◆  Choose version:            type to search, ← Back goes to the start
+◆  Choose version:              type to search, [back] goes to the start
 ```
 
 - **Profiles** keep a username (3 to 16 letters, numbers, `_`) and memory (1 to 32 GB).
 - After installing a version, the launcher asks **Play now?**
-- When the game closes, the launcher goes back to the start. If something goes wrong (no internet, wrong Java), it shows why and goes back too.
+- When the game closes, the launcher goes back to the start. If something goes wrong (no internet, wrong Java, a game crash), it shows why and waits for **Enter** before going back.
+- **Delete** asks before removing anything. For a version it also asks if its worlds and mods should go too; a modpack is removed with everything inside it. The list stays open so you can delete more, until you pick **[back]**.
+- **Settings** also stay open after saving, so you can change several at once.
 - **Offline mode:** singleplayer and offline-mode servers work; Realms and online servers do not.
 
 ---
@@ -90,8 +93,8 @@ Choose **Settings** in the menu, or edit `settings.json` next to the launcher.
 | `AUTO_UPDATE` | `1` | Check for a new launcher version at startup, `0` turns it off |
 | `LIBRARY_FILES_DOWNLOAD_LIMIT` | `8` | Library files downloaded at the same time |
 | `ASSET_DOWNLOAD_LIMIT` | `16` | Asset files downloaded at the same time |
-| `INTRO_ANIMATION_TIME` | `1500` | Intro rainbow in ms, `0` turns it off |
-| `OUTRO_ANIMATION_TIME` | `1500` | "Yo Have Fun" rainbow in ms, `0` turns it off |
+| `INTRO_ANIMATION_TIME` | `1000` | Intro rainbow in ms, `0` turns it off |
+| `OUTRO_ANIMATION_TIME` | `1000` | "Yo Have Fun" rainbow in ms, `0` turns it off |
 | `BAR_SIZE` | `20` | Progress bar width |
 | `BAR_RENDERING_DELAY` | `16` | Progress bar redraw time in ms |
 | `MARGIN_LEFT` | `4` | Left margin, `0` to `40` |
@@ -109,7 +112,7 @@ simple-minecraft-launcher/
 ├── run.sh / run.bat                  start
 ├── profiles.json / settings.json     made on first run
 └── .minecraft/
-    ├── versions/      game versions (delete a folder here to remove a version)
+    ├── versions/      game versions
     ├── instances/     worlds, mods, and settings for each version
     ├── modpacks/      ready modpack folders
     ├── runtime/       Java downloaded by the launcher
@@ -117,7 +120,7 @@ simple-minecraft-launcher/
     └── verified.json  files already checked, so later starts are fast
 ```
 
-To delete a version, delete its folder in `versions/`. Its worlds and mods stay in `instances/` until you delete that too.
+To remove a version or modpack, use **delete a version or modpack** in the menu.
 
 If you move the launcher folder, the shortcut icon stays, but the shortcut itself may stop working; run the setup script again and answer yes only to the shortcut question.
 
