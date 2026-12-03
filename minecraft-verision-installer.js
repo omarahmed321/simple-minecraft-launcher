@@ -323,6 +323,14 @@ async function getInstalledVersions() {
   );
 }
 
+// only folders count since a zip or any file is not a ready modpack
+async function getModpacks() {
+  const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+}
+
 // in the else section all other options cuz they deal with the local ones
 async function fetchAllVersions(action) {
   let shownVersions;
@@ -657,10 +665,7 @@ async function editSettings() {
 // returns false when the person is done so repeatUntilBack stops
 async function deleteMenu() {
   const versions = await getInstalledVersions();
-  const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
-  const modpacks = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  const modpacks = await getModpacks();
 
   const choice = await p.select({
     message: "What do you wanna delete ?",
@@ -927,10 +932,7 @@ let modpackDir = null;
 let packVersion = null;
 if (action === "modpack") {
   // only folders count since a zip or any file is not a ready modpack
-  const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
-  const packs = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  const packs = await getModpacks();
   if (packs.length === 0) {
     await backToMenu(
       "No modpacks yet. Put a modpack folder in .minecraft/modpacks first.",
