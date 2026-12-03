@@ -174,6 +174,14 @@ async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, "utf8"));
 }
 
+async function deleteFolder(folderPath) {
+  await rm(folderPath, { recursive: true, force: true });
+}
+
+async function saveVerified() {
+  await writeFile(VERIFIED_PATH, JSON.stringify(verified));
+}
+
 // ============================================================================
 // printing
 // ============================================================================
@@ -512,7 +520,7 @@ async function downloadJava(component) {
     "Java",
   );
   // all files are here now so it becomes the real java
-  await rm(javaHome, { recursive: true, force: true });
+  await deleteFolder(javaHome);
   await rename(tempHome, javaHome);
 }
 
@@ -692,24 +700,15 @@ async function deleteMenu() {
   if (p.isCancel(isSure) || !isSure) return true;
 
   if (choice.isModpack) {
-    await rm(path.join(MODPACKS_DIR, choice.name), {
-      recursive: true,
-      force: true,
-    });
+    await deleteFolder(path.join(MODPACKS_DIR, choice.name));
   } else {
-    await rm(path.join(MINECRAFT_DIR, "versions", choice.name), {
-      recursive: true,
-      force: true,
-    });
+    await deleteFolder(path.join(MINECRAFT_DIR, "versions", choice.name));
     const deleteWorlds = await p.confirm({
       message: "Delete its worlds and mods too ?",
       initialValue: false,
     });
     if (!p.isCancel(deleteWorlds) && deleteWorlds) {
-      await rm(path.join(MINECRAFT_DIR, "instances", choice.name), {
-        recursive: true,
-        force: true,
-      });
+      await deleteFolder(path.join(MINECRAFT_DIR, "instances", choice.name));
     }
   }
   p.log.success(`${choice.name} deleted`);
@@ -1279,7 +1278,7 @@ const javaArguments = [
 ];
 
 //------------------------------------- save checked files
-await writeFile(VERIFIED_PATH, JSON.stringify(verified));
+await saveVerified();
 
 // after installing ask first since the user may only want the files ready for later
 if (action === "install") {
@@ -1311,7 +1310,7 @@ minecraft.on("close", async (code) => {
     delete verified[librariesKey];
     delete verified[nativesKey];
     delete verified[`java-${javaPath}`];
-    await writeFile(VERIFIED_PATH, JSON.stringify(verified));
+    await saveVerified();
 
     p.log.error(
       `Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`,
