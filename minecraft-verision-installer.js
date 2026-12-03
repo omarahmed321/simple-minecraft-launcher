@@ -430,7 +430,7 @@ function getPackVersionId(minecraftVersion, loader) {
 // ============================================================================
 // java
 // ============================================================================
-// 1.8.0_392 -. 8 and 21.0.5 -> 21
+// 1.8.0_392 -> 8 and 21.0.5 -> 21
 function parseJavaVersion(versionText) {
   const parts = versionText.split(".");
   // java 8 and older wrote their version as 1.8 so the real number is the second one
@@ -915,8 +915,6 @@ const action = await p.select({
 });
 exitIfCancelled(action);
 if (action === "exit") process.exit(0);
-
-// stays in settings until back so many settings can be changed in one go
 if (action === "settings") {
   await repeatUntilBack(editSettings);
   restartLauncher();
@@ -1229,7 +1227,7 @@ const replacements = {
   "${classpath}": classpathValue,
   "${natives_directory}": nativesDir,
   "${launcher_name}": "OmarsCustomLauncher",
-  "${launcher_version}": "1.0",
+  "${launcher_version}": localPackage.version,
 
   "${auth_player_name}": username,
   "${auth_uuid}": offlineUUID,
