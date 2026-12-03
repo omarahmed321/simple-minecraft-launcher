@@ -285,6 +285,95 @@ async function downloadAsset([, asset]) {
     asset.hash,
   );
 }
+
+
+// ============================================================================
+// versions
+// ============================================================================
+async function getInstalledVersions() {
+  const versionsDir = path.join(MINECRAFT_DIR, "versions");
+  if (!existsSync(versionsDir)) return [];
+  const folders = await readdir(versionsDir);
+  // a folder without its json is a broken or half installed version
+  return folders.filter((id) =>
+    existsSync(path.join(versionsDir, id, `${id}.json`)),
+  );
+}
+
+// mojang's full list to install and the installed ones for everything else
+async function fetchAllVersions(action) {
+  let shownVersions;
+  if (action === "install") {
+    const response = await checkDownloading(MANIFEST_URL);
+    shownVersions = (await response.json()).versions;
+  } else {
+    const installedIds = await getInstalledVersions();
+    shownVersions = installedIds.map((id) => ({ id, type: "installed" }));
+  }
+  if (shownVersions.length === 0) await backToMenu("No versions found");
+  return shownVersions;
+}
+
+async function getVersionJson(versionUrl) {
+  const response = await checkDownloading(versionUrl);
+  return response.json();
+}
+
+// fabric and forge only list what they add on top of the vanilla version they inherit from
+function mergeVersionJson(parentJson, childJson) {
+  const merged = { ...parentJson, ...childJson };
+  merged.libraries = [...childJson.libraries, ...parentJson.libraries];
+  if (parentJson.arguments) {
+    merged.arguments = {
+      jvm: [
+        ...(parentJson.arguments.jvm ?? []),
+        ...(childJson.arguments?.jvm ?? []),
+      ],
+      game: [
+        ...(parentJson.arguments.game ?? []),
+        ...(childJson.arguments?.game ?? []),
+      ],
+    };
+  } else {
+    // old versions use minecraftArguments so half an arguments list would break them
+    delete merged.arguments;
+  }
+  return merged;
+}
+
+// mojang rules decide which libraries and arguments fit this system
+function isAllowed(rules) {
+  if (!rules) return true;
+  let allowed = false;
+  for (const rule of rules) {
+    let matches = true;
+    // features are things like demo mode that the launcher never turns on
+    if (rule.features) matches = false;
+    if (rule.os?.name && rule.os.name !== minecraftPlatform) matches = false;
+    if (rule.os?.arch && rule.os.arch !== minecraftArch) matches = false;
+    if (matches) allowed = rule.action === "allow";
+  }
+  return allowed;
+}
+
+// turns group:artifact:version into the folder path maven uses
+function mavenToPath(name) {
+  const [group, artifact, version] = name.split(":");
+  const groupPath = group.replaceAll(".", "/");
+  return `${groupPath}/${artifact}/${version}/${artifact}-${version}.jar`;
+}
+
+// each loader names its installed version in its own way
+function getPackVersionId(minecraftVersion, loader) {
+  const [name, loaderVersion] = loader.split("-");
+  if (name === "forge") return `${minecraftVersion}-${loader}`;
+  if (name === "neoforge") return loader;
+  return `${name}-loader-${loaderVersion}-${minecraftVersion}`;
+}
+
+
+
+
 //--------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
@@ -376,42 +465,8 @@ const nativeExtension =
 const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
 const minecraftArch = ARCH_MAP[process.arch];
 
-// function that fetch all version to show for the user
 
-async function fetchAllVersions(action) {
-  let shownVersions;
 
-  if (action === "play" || action === "repair" || action === "modpack") {
-    const installedIds = await getInstalledVersions();
-    shownVersions = installedIds.map((id) => {
-      return { id: id, type: "installed" };
-    });
-  } else if (action === "install") {
-    const response = await checkDownloading(MANIFEST_URL);
-    const manifest = await response.json();
-    shownVersions = manifest.versions;
-  }
-
-  if (shownVersions.length === 0) {
-    await backToMenu("No versions found");
-  }
-
-  return shownVersions;
-}
-// fucntions is allowed just takes rules and returns the boolean
-// that we depend on to determine what files your system needs based on the arch
-function isAllowed(rules) {
-  if (!rules) return true;
-  let allowed = false;
-  for (const rule of rules) {
-    let matches = true;
-    if (rule.features) matches = false;
-    if (rule.os?.name && rule.os.name !== minecraftPlatform) matches = false;
-    if (rule.os?.arch && rule.os.arch !== minecraftArch) matches = false;
-    if (matches) allowed = rule.action === "allow";
-  }
-  return allowed;
-}
 
 // turns a full java version like 1.8.0_392 or 21.0.5 into its main number 8 or 21
 function parseJavaVersion(versionText) {
@@ -466,50 +521,11 @@ function applyReplacements(argument) {
       : placeholder;
   });
 }
-// function to get the json for the selected version
-async function getVersionJson(versionUrl) {
-  const response = await checkDownloading(versionUrl);
-  const json = await response.json();
-  return json;
-}
 
-// returns the name of folders in directory
-async function getInstalledVersions() {
-  const versionsDir = path.join(MINECRAFT_DIR, "versions");
-  if (!existsSync(versionsDir)) return [];
-  const allFolders = await readdir(versionsDir);
-  return allFolders.filter((id) => {
-    return existsSync(path.join(versionsDir, id, `${id}.json`));
-  });
-}
 
-// child (fabric/forge) + parent (vanilla)
-function mergeVersionJson(parentJson, childJson) {
-  const merged = { ...parentJson, ...childJson };
-  merged.libraries = [...childJson.libraries, ...parentJson.libraries];
-  if (parentJson.arguments) {
-    merged.arguments = {
-      jvm: [
-        ...(parentJson.arguments.jvm ?? []),
-        ...(childJson.arguments?.jvm ?? []),
-      ],
-      game: [
-        ...(parentJson.arguments.game ?? []),
-        ...(childJson.arguments?.game ?? []),
-      ],
-    };
-  } else {
-    delete merged.arguments;
-  }
-  return merged;
-}
-function mavenToPath(name) {
-  const parts = name.split(":");
-  const group = parts[0].replaceAll(".", "/");
-  const artifact = parts[1];
-  const version = parts[2];
-  return `${group}/${artifact}/${version}/${artifact}-${version}.jar`;
-}
+
+
+
 
 // a java with missing files still has its release file so run it once to be sure
 function javaWorks(javaPath) {
@@ -740,13 +756,7 @@ async function updateLauncher() {
   }
 }
 
-// each loader names its installed version in its own way
-function getPackVersionId(minecraftVersion, loader) {
-  const [name, loaderVersion] = loader.split("-");
-  if (name === "forge") return `${minecraftVersion}-${loader}`;
-  if (name === "neoforge") return loader;
-  return `${name}-loader-${loaderVersion}-${minecraftVersion}`;
-}
+
 
 //-------- Update Checking
 // checks if there is a newier version
