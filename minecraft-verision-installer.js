@@ -17,7 +17,11 @@ import {
   rm,
   rename,
 } from "node:fs/promises";
-// the name that shows in btop and ps
+
+// ============================================================================
+// restart manager
+// ============================================================================
+// the name in btop and taskmanager and only the window title on windows
 process.title = "simple-launcher";
 
 // linux and mac can swap the launcher with a fresh copy so no manager is needed
@@ -27,19 +31,19 @@ const canSwap =
 // true when the launcher opens again after a game or back
 const isRestart = process.env.LAUNCHER_CHILD === "restart";
 
-//--------- restart manager
 // on windows the first copy only keeps running the real launcher again every time it closes with code 2
 if (!canSwap && !process.env.LAUNCHER_CHILD) {
   let launcher;
   do {
     launcher = spawnSync(process.execPath, process.argv.slice(1), {
+      // this line makes the child related to the parent 
       stdio: "inherit",
       env: { ...process.env, LAUNCHER_CHILD: launcher ? "restart" : "first" },
     });
   } while (launcher.status === 2);
   process.exit(launcher.status ?? 0);
 }
-//--------- main settings
+
 
 //---- default settings settings.json next to the launcher overrides them
 const DEFAULT_SETTINGS = {
