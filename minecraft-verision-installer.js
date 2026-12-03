@@ -876,6 +876,7 @@ if (action === "modpack") {
     }
   }
 }
+//------------------------------------- version
 const shownVersions = await fetchAllVersions(action);
 // a modpack with a known version skips the list
 const selectedVersion = packVersion
@@ -896,7 +897,6 @@ const selectedVersion = packVersion
 if (selectedVersion === "back") restartLauncher();
 exitIfCancelled(selectedVersion);
 
-// path.resolve actually will connect them all
 const versionDir = path.join(MINECRAFT_DIR, "versions", selectedVersion.id);
 // a modpack plays from its own folder and a normal version from instances
 const gameDir =
@@ -905,24 +905,13 @@ let versionJson;
 if (selectedVersion.url) {
   versionJson = await getVersionJson(selectedVersion.url);
 } else {
-  const jsonPath = path.join(
-    MINECRAFT_DIR,
-    "versions",
-    selectedVersion.id,
-    `${selectedVersion.id}.json`,
-  );
+  const jsonPath = path.join(versionDir, `${selectedVersion.id}.json`);
   versionJson = JSON.parse(await readFile(jsonPath, "utf8"));
 }
-// merge block
 let jarId = selectedVersion.id;
 if (versionJson.inheritsFrom) {
   const parentId = versionJson.inheritsFrom;
-  const parentPath = path.join(
-    MINECRAFT_DIR,
-    "versions",
-    parentId,
-    `${parentId}.json`,
-  );
+  const parentPath = path.join(MINECRAFT_DIR, "versions", parentId, `${parentId}.json`);
   if (!existsSync(parentPath)) {
     await backToMenu(
       `${selectedVersion.id} needs ${parentId}. choose "install new version" and pick ${parentId}.`,
