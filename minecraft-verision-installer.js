@@ -300,7 +300,7 @@ async function getInstalledVersions() {
   );
 }
 
-// mojang's full list to install and the installed ones for everything else
+// in the else section all other options cuz they deal with the local ones
 async function fetchAllVersions(action) {
   let shownVersions;
   if (action === "install") {
@@ -355,8 +355,8 @@ function isAllowed(rules) {
   }
   return allowed;
 }
-
-// turns group:artifact:version into the folder path maven uses
+// turns a maven name into its file path
+// org.lwjgl:lwjgl:3.3.3 -> org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar
 function mavenToPath(name) {
   const [group, artifact, version] = name.split(":");
   const groupPath = group.replaceAll(".", "/");
