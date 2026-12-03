@@ -21,8 +21,8 @@ import {
 // ============================================================================
 // restart manager
 // ============================================================================
-
 process.title = "simple-launcher";
+
 // linux and mac can swap the launcher with a fresh copy so no manager is needed
 const canSwap =
   process.platform !== "win32" && typeof process.execve === "function";
@@ -184,6 +184,116 @@ async function showAnimatedText(text, time) {
   animation.stop();
 }
 
+// ============================================================================
+// downloads
+// ============================================================================
+// runs the worker on every item but only limit at the same time
+async function limiter(worker, assets, limit, title) {
+  let turn = 0;
+  let done = 0;
+  const bar = p.progress({
+    max: assets.length,
+    size: BAR_SIZE,
+    delay: BAR_RENDERING_DELAY,
+  });
+  bar.start(title);
+  async function runner() {
+    while (turn < assets.length) {
+      let asset = assets[turn];
+      turn++;
+      await worker(asset);
+      done++;
+      bar.advance(
+        1,
+        `${title} ${done}/${assets.length} ${path.basename(asset.path ?? asset[0])}`,
+      );
+    }
+  }
+  const runners = [];
+  for (let i = 0; i < limit; i++) {
+    runners.push(runner());
+  }
+
+  await Promise.all(runners);
+  bar.stop(`${title} done`);
+}
+
+// 3 tries so one bad second of internet doesnt stop everything
+async function checkDownloading(url) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return response;
+    } catch {
+      // no internet or the server did not answer so it tries again
+    }
+    if (attempt < 3) await sleep(1000 * attempt);
+  }
+  // still failing after 3 tries so it goes back to the menu instead of crashing
+  await backToMenu(
+    `Could not download ${path.basename(url)}. Check your internet and try again.`,
+  );
+}
+
+// skips hashing when the file passed before and did not change
+async function checkSha1(filePath, expectedSha1) {
+  if (!existsSync(filePath)) return false;
+  // no sha1 to compare with so being there is enough
+  if (!expectedSha1) return true;
+  const key = path.relative(MINECRAFT_DIR, filePath);
+  const { size, mtimeMs } = await stat(filePath);
+  const saved = verified[key];
+  if (
+    saved &&
+    saved[0] === size &&
+    saved[1] === mtimeMs &&
+    saved[2] === expectedSha1
+  )
+    return true;
+
+  // reads the file in small pieces so a big jar never sits in ram all at once
+  const hash = crypto.createHash("sha1");
+  for await (const piece of createReadStream(filePath)) hash.update(piece);
+  const sha1 = hash.digest("hex");
+
+  if (sha1 !== expectedSha1) return false;
+  verified[key] = [size, mtimeMs, expectedSha1];
+  return true;
+}
+
+async function downloadFile(url, filePath, sha1) {
+  if (await checkSha1(filePath, sha1)) return;
+  const response = await checkDownloading(url);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, Buffer.from(await response.arrayBuffer()));
+  // checks the new file once so a broken download is caught and a good one is saved in verified.json
+  if (!(await checkSha1(filePath, sha1))) {
+    await backToMenu(
+      `${path.basename(filePath)} came broken. Check your internet and try again.`,
+    );
+  }
+}
+
+// forge makes some libraries itself so they have no url
+async function downloadLibrary(file) {
+  if (!file.url) return;
+  await downloadFile(
+    file.url,
+    path.join(MINECRAFT_DIR, "libraries", file.path),
+    file.sha1,
+  );
+}
+
+// gets one [name, info] pair from the asset index
+async function downloadAsset([, asset]) {
+  // assets are saved in a folder named after the first 2 letters of their sha1
+  const hashPath = `${asset.hash.substring(0, 2)}/${asset.hash}`;
+  await downloadFile(
+    `${ASSETS_URL}/${hashPath}`,
+    path.join(MINECRAFT_DIR, "assets", "objects", hashPath),
+    asset.hash,
+  );
+}
 //--------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
@@ -311,79 +421,7 @@ function isAllowed(rules) {
   }
   return allowed;
 }
-// limiter takes the function as a worker and the assets and how many runners will work this for Concurrency limit
-async function limiter(worker, assets, limit, title) {
-  let turn = 0;
-  let done = 0;
-  const bar = p.progress({
-    max: assets.length,
-    size: BAR_SIZE,
-    delay: BAR_RENDERING_DELAY,
-  });
-  bar.start(title);
-  async function runner() {
-    while (turn < assets.length) {
-      let asset = assets[turn];
-      turn++;
-      await worker(asset);
-      done++;
-      bar.advance(
-        1,
-        `${title} ${done}/${assets.length} ${path.basename(asset.path ?? asset[0])}`,
-      );
-    }
-  }
-  const runners = [];
-  for (let i = 0; i < limit; i++) {
-    runners.push(runner());
-  }
 
-  await Promise.all(runners);
-  bar.stop(`${title} done`);
-}
-
-// tries a download 3 times since one bad second in the internet should not stop everything
-async function checkDownloading(url) {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return response;
-    } catch {
-      // no internet or the server did not answer so it tries again
-    }
-    if (attempt < 3) await sleep(1000 * attempt);
-  }
-  // still failing after 3 tries so it goes back to the menu instead of crashing
-  await backToMenu(
-    `Could not download ${path.basename(url)}. Check your internet and try again.`,
-  );
-}
-
-// checks a file against its sha1 but skips the hashing when it passed before and did not change since
-async function checkSha1(filePath, expectedSha1) {
-  if (!existsSync(filePath)) return false;
-  // no sha1 to compare with so being there is enough
-  if (!expectedSha1) return true;
-  const key = path.relative(MINECRAFT_DIR, filePath);
-  const { size, mtimeMs } = await stat(filePath);
-  const saved = verified[key];
-  if (
-    saved &&
-    saved[0] === size &&
-    saved[1] === mtimeMs &&
-    saved[2] === expectedSha1
-  )
-    return true;
-
-  // reads the file in small pieces so a big jar never sits in ram all at once
-  const hash = crypto.createHash("sha1");
-  for await (const piece of createReadStream(filePath)) hash.update(piece);
-  const sha1 = hash.digest("hex");
-
-  if (sha1 !== expectedSha1) return false;
-  verified[key] = [size, mtimeMs, expectedSha1];
-  return true;
-}
 
 // turns a full java version like 1.8.0_392 or 21.0.5 into its main number 8 or 21
 function parseJavaVersion(versionText) {
@@ -445,40 +483,7 @@ async function getVersionJson(versionUrl) {
   return json;
 }
 
-// downloads a file unless it is already there and valid
-async function downloadFile(url, filePath, sha1) {
-  if (await checkSha1(filePath, sha1)) return;
-  const response = await checkDownloading(url);
-  await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, Buffer.from(await response.arrayBuffer()));
-  // checks the new file once so a broken download is caught and a good one is saved in verified.json
-  if (!(await checkSha1(filePath, sha1))) {
-    await backToMenu(
-      `${path.basename(filePath)} came broken. Check your internet and try again.`,
-    );
-  }
-}
 
-// downloads one library unless forge made it on its own and it has no url
-async function downloadLibrary(file) {
-  if (!file.url) return;
-  await downloadFile(
-    file.url,
-    path.join(MINECRAFT_DIR, "libraries", file.path),
-    file.sha1,
-  );
-}
-
-// downloads one asset from its [name, info] pair in the asset index
-async function downloadAsset([, asset]) {
-  // assets are saved in a folder named after the first 2 letters of their sha1
-  const hashPath = `${asset.hash.substring(0, 2)}/${asset.hash}`;
-  await downloadFile(
-    `${ASSETS_URL}/${hashPath}`,
-    path.join(MINECRAFT_DIR, "assets", "objects", hashPath),
-    asset.hash,
-  );
-}
 
 // returns the name of folders in directory
 async function getInstalledVersions() {
