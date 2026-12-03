@@ -173,8 +173,6 @@ async function repeatUntilBack(menu) {
 // ============================================================================
 // printing
 // ============================================================================
-// printing
-// ============================================================================
 function validMargin(name, value, max) {
   if (Number.isInteger(value) && value >= 0 && value <= max) return value;
   console.log(
