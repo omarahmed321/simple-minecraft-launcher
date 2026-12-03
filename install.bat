@@ -5,8 +5,12 @@ echo The launcher only finds java in C:\Program Files\Eclipse Adoptium
 echo This is the default folder if you installed Temurin without changing it, it is already there.
 echo.
 
-choice /m "Have you already installed nodejs"
-if %errorlevel%==2 winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
+rem no need to ask about node since it can be checked
+node -v >nul 2>nul
+if errorlevel 1 (
+  echo Node.js was not found, installing it...
+  winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
+)
 
 choice /m "Have you already installed java 8 (minecraft 1.16.5 and older) in the default folder"
 if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.8.JRE --accept-package-agreements --accept-source-agreements

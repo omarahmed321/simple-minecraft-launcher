@@ -22,7 +22,7 @@ curl -L -o launcher.zip https://github.com/omarahmed321/simple-minecraft-launche
 
 **Without a terminal:** click **Code → Download ZIP** on this page, extract it, and run `install.bat` (Windows) or `./install.sh` (Linux).
 
-The setup script asks which of **Node.js** and **Java 8, 17, 21, and 25** you already have, installs the rest, and offers a desktop shortcut. After that, start the launcher with **`run.bat`** (Windows) or **`run.sh`** (Linux). If Node.js is missing or broken, the run script downloads it next to the launcher on its own.
+The setup script installs **Node.js** if it is missing, asks which of **Java 8, 17, 21, and 25** you already have, installs the rest, and offers a desktop shortcut. After that, start the launcher with **`run.bat`** (Windows) or **`run.sh`** (Linux). If Node.js is missing or broken, the run script downloads it next to the launcher on its own.
 
 **Updates:** the launcher checks for a new version at startup and asks before updating. A `git clone` copy is never auto-updated; use `git pull` and `npm install`.
 

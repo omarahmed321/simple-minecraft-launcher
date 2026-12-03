@@ -55,7 +55,11 @@ echo "The launcher only finds java in /usr/lib/jvm"
 echo "This is the default folder: if you installed java with your package manager, it is already there."
 echo
 
-ask_install "Have you already installed nodejs" "$install $node"
+# no need to ask about node since it can be checked
+if ! node -v >/dev/null 2>&1; then
+  echo "Node.js was not found, installing it..."
+  $install $node
+fi
 ask_install "Have you already installed java 8 (minecraft 1.16.5 and older) in the default folder" "$install $java8"
 ask_install "Have you already installed java 17 (minecraft 1.17 to 1.20.4) in the default folder" "$install $java17"
 ask_install "Have you already installed java 21 (minecraft 1.20.5 to 1.21) in the default folder" "$install $java21"
