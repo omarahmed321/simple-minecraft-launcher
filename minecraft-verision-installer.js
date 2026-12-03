@@ -170,6 +170,10 @@ async function repeatUntilBack(menu) {
   while (await menu()) {}
 }
 
+async function readJson(filePath) {
+  return JSON.parse(await readFile(filePath, "utf8"));
+}
+
 // ============================================================================
 // printing
 // ============================================================================
@@ -510,7 +514,7 @@ async function downloadJava(component) {
 async function loadProfiles() {
   if (!existsSync(PROFILES_PATH)) return [];
   try {
-    const data = JSON.parse(await readFile(PROFILES_PATH, "utf8"));
+    const data = await readJson(PROFILES_PATH);
     return data.profiles;
   } catch {
     console.log(
@@ -750,7 +754,7 @@ if (!existsSync(SETTINGS_PATH)) {
 
 let savedSettings;
 try {
-  savedSettings = JSON.parse(await readFile(SETTINGS_PATH, "utf8"));
+  savedSettings = await readJson(SETTINGS_PATH);
 } catch {
   console.log(
     "settings.json has a mistake in it. fix it or delete it to get the default settings back.",
@@ -778,7 +782,7 @@ const {
 let verified = {};
 if (existsSync(VERIFIED_PATH)) {
   try {
-    verified = JSON.parse(await readFile(VERIFIED_PATH, "utf8"));
+    verified = await readJson(VERIFIED_PATH);
   } catch {
     // a broken verified.json only means checking every file again
     verified = {};
@@ -797,9 +801,6 @@ process.stdout.write = printWithMargin;
 
 // a fresh screen after settings back or a game instead of piling up under the old one
 if (isRestart) console.clear();
-process.stdout.write(
-  "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
-);
 process.stdout.write(
   "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
 );
@@ -827,9 +828,7 @@ const nativeExtension = PLATFORMS[platform].nativeExtension;
 const minecraftArch = ARCH_MAP[process.arch];
 
 //------------------------------------- update check
-const localPackage = JSON.parse(
-  await readFile(path.join(BASE_DIR, "package.json"), "utf8"),
-);
+const localPackage = await readJson(path.join(BASE_DIR, "package.json"));
 const latestVersion = await latestVersionPromise;
 
 if (latestVersion && latestVersion !== localPackage.version) {
@@ -950,7 +949,7 @@ if (action === "modpack") {
   // curseforge packs write their version in manifest.json so it runs that one right away
   const manifestPath = path.join(modpackDir, "manifest.json");
   if (existsSync(manifestPath)) {
-    const { minecraft } = JSON.parse(await readFile(manifestPath, "utf8"));
+    const { minecraft } = await readJson(manifestPath);
     const loader = minecraft.modLoaders[0].id;
     packVersion = getPackVersionId(minecraft.version, loader);
     if (!existsSync(path.join(MINECRAFT_DIR, "versions", packVersion))) {
@@ -990,7 +989,7 @@ if (selectedVersion.url) {
   versionJson = await getVersionJson(selectedVersion.url);
 } else {
   const jsonPath = path.join(versionDir, `${selectedVersion.id}.json`);
-  versionJson = JSON.parse(await readFile(jsonPath, "utf8"));
+  versionJson = await readJson(jsonPath);
 }
 let jarId = selectedVersion.id;
 if (versionJson.inheritsFrom) {
@@ -1006,7 +1005,7 @@ if (versionJson.inheritsFrom) {
       `${selectedVersion.id} needs ${parentId}. choose "install new version" and pick ${parentId}.`,
     );
   }
-  const parentJson = JSON.parse(await readFile(parentPath, "utf8"));
+  const parentJson = await readJson(parentPath);
   versionJson = mergeVersionJson(parentJson, versionJson);
   jarId = parentId;
 }
@@ -1153,7 +1152,7 @@ if (!(await checkSha1(savedIndexPath, indexSha1))) {
 // the game reads the index by its id so the right copy goes there before every launch
 await copyFile(savedIndexPath, indexPath);
 
-const assetIndex = JSON.parse(await readFile(indexPath, "utf8"));
+const assetIndex = await readJson(indexPath);
 const assetList = Object.entries(assetIndex.objects);
 const assetsKey = `assets-${indexSha1}`;
 if (!verified[assetsKey]) {
