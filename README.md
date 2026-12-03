@@ -5,6 +5,9 @@ A **Minecraft: Java Edition** launcher for the terminal, written in **Node.js**.
 ![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-8_%7C_17_%7C_21_%7C_25-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows_%7C_Linux-555555?style=flat-square)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/omarahmed321/simple-minecraft-launcher)
+
+Want to know how the code works? Read the full docs and ask questions about it on [DeepWiki](https://deepwiki.com/omarahmed321/simple-minecraft-launcher).
 
 ---
 
