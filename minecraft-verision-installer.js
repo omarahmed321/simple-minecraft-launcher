@@ -183,36 +183,36 @@ async function showAnimatedText(text, time) {
   await sleep(time);
   animation.stop();
 }
+
+
 // ============================================================================
 // downloads
 // ============================================================================
 // runs the worker on every item but only limit at the same time
-async function limiter(worker, assets, limit, title) {
+async function limiter(worker, items, limit, title) {
   let turn = 0;
   let done = 0;
   const bar = p.progress({
-    max: assets.length,
+    max: items.length,
     size: BAR_SIZE,
     delay: BAR_RENDERING_DELAY,
   });
   bar.start(title);
   async function runner() {
-    while (turn < assets.length) {
-      let asset = assets[turn];
+    while (turn < items.length) {
+      const item = items[turn];
       turn++;
-      await worker(asset);
+      await worker(item);
       done++;
-      bar.advance(
-        1,
-        `${title} ${done}/${assets.length} ${path.basename(asset.path ?? asset[0])}`,
-      );
+      // libraries have a path and assets and java files come as [name, info]
+      const name = path.basename(item.path ?? item[0]);
+      bar.advance(1, `${title} ${done}/${items.length} ${name}`);
     }
   }
   const runners = [];
   for (let i = 0; i < limit; i++) {
     runners.push(runner());
   }
-
   await Promise.all(runners);
   bar.stop(`${title} done`);
 }
@@ -237,23 +237,20 @@ async function checkSha1(filePath, expectedSha1) {
   if (!existsSync(filePath)) return false;
   // no sha1 to compare with so being there is enough
   if (!expectedSha1) return true;
+
   const key = path.relative(MINECRAFT_DIR, filePath);
   const { size, mtimeMs } = await stat(filePath);
-  const saved = verified[key];
-  if (
-    saved &&
-    saved[0] === size &&
-    saved[1] === mtimeMs &&
-    saved[2] === expectedSha1
-  )
+  // a file that passed before and did not change skips the hashing
+  const [savedSize, savedTime, savedSha1] = verified[key] ?? [];
+  if (savedSize === size && savedTime === mtimeMs && savedSha1 === expectedSha1) {
     return true;
+  }
 
   // reads the file in small pieces so a big jar never sits in ram all at once
   const hash = crypto.createHash("sha1");
   for await (const piece of createReadStream(filePath)) hash.update(piece);
-  const sha1 = hash.digest("hex");
+  if (hash.digest("hex") !== expectedSha1) return false;
 
-  if (sha1 !== expectedSha1) return false;
   verified[key] = [size, mtimeMs, expectedSha1];
   return true;
 }
@@ -263,7 +260,7 @@ async function downloadFile(url, filePath, sha1) {
   const response = await checkDownloading(url);
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, response.body);
-  // checks the new file once so a broken download is caught and a good one is saved in verified.json
+  // catches a broken download right away
   if (!(await checkSha1(filePath, sha1))) {
     await backToMenu(
       `${path.basename(filePath)} came broken. Check your internet and try again.`,
@@ -278,6 +275,7 @@ async function downloadLibrary(file) {
 }
 
 // gets one [name, info] pair from the asset index
+
 async function downloadAsset([, asset]) {
   // assets are saved in a folder named after the first 2 letters of their sha1
   const hashPath = `${asset.hash.substring(0, 2)}/${asset.hash}`;
