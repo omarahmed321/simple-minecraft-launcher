@@ -76,7 +76,7 @@ const PURPLE = "\x1b[38;2;166;120;240m";
 const RESET = "\x1b[39m";
 
 const BASE_DIR = import.meta.dirname;
-// windows drops spaces at the end of folder names so java cant find its own files
+// windows drops spaces at the end of folder names so java cant find its own files like in Desktop\ \games
 const hasBadFolder = BASE_DIR.split(path.sep).some(
   (part) => part !== part.trimEnd(),
 );
@@ -116,6 +116,47 @@ const JAVA_RUNTIME_PLATFORMS = {
   "win32-arm64": "windows-arm64",
 };
 
+
+
+// ============================================================================
+// going back and exiting
+// ============================================================================
+// swaps this process with a fresh launcher or asks the manager on windows to open one
+function restartLauncher() {
+  if (canSwap) {
+    process.execve(
+      process.execPath,
+      [process.execPath, ...process.argv.slice(1)],
+      {
+        ...process.env,
+        LAUNCHER_CHILD: "restart",
+      },
+    );
+  }
+  process.exit(2);
+}
+
+// waits so the person can read the error before going back
+async function waitForEnter() {
+  const answer = await p.text({
+    message: "Press Enter to go back to the menu",
+  });
+  exitIfCancelled(answer);
+}
+
+// shows what went wrong for 3 seconds so it can be read then goes back to the menu
+async function backToMenu(message) {
+  p.cancel(message);
+  await waitForEnter();
+  restartLauncher();
+}
+
+// closes the launcher when the user presses ctrl+c at a question
+function exitIfCancelled(answer) {
+  if (!p.isCancel(answer)) return;
+  p.cancel("Cancelled");
+  process.exit(0);
+}
 //--------- settings.json
 // creates settings.json with the defaults the first time
 if (!existsSync(SETTINGS_PATH)) {
@@ -314,12 +355,7 @@ async function checkDownloading(url) {
   );
 }
 
-// closes the launcher when the user presses ctrl+c at a question
-function exitIfCancelled(answer) {
-  if (!p.isCancel(answer)) return;
-  p.cancel("Cancelled");
-  process.exit(0);
-}
+
 
 // checks a file against its sha1 but skips the hashing when it passed before and did not change since
 async function checkSha1(filePath, expectedSha1) {
@@ -719,35 +755,7 @@ async function updateLauncher() {
   }
 }
 
-// swaps this process with a fresh launcher or asks the manager on windows to open one
-function restartLauncher() {
-  if (canSwap) {
-    process.execve(
-      process.execPath,
-      [process.execPath, ...process.argv.slice(1)],
-      {
-        ...process.env,
-        LAUNCHER_CHILD: "restart",
-      },
-    );
-  }
-  process.exit(2);
-}
 
-// waits so the person can read the error before going back
-async function waitForEnter() {
-  const answer = await p.text({
-    message: "Press Enter to go back to the menu",
-  });
-  exitIfCancelled(answer);
-}
-
-// shows what went wrong for 3 seconds so it can be read then goes back to the menu
-async function backToMenu(message) {
-  p.cancel(message);
-  await waitForEnter();
-  restartLauncher();
-}
 // each loader names its installed version in its own way
 function getPackVersionId(minecraftVersion, loader) {
   const [name, loaderVersion] = loader.split("-");
