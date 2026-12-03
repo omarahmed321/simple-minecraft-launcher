@@ -782,7 +782,11 @@ if (latestVersion && latestVersion !== localPackage.version) {
     }
   }
 }
-//------------------------------------- Profile
+
+// ============================================================================
+// choose
+// ============================================================================
+//------------------------------------- profile
 const profiles = await loadProfiles();
 // with no saved profiles, skip the list and go straight to creating one
 let profile = "new";
@@ -809,9 +813,9 @@ if (profiles.length > 0) {
 if (profile === "new") profile = await createProfile(profiles);
 
 const username = profile.name;
-const memNumber = profile.memory;
+const memoryGb = profile.memory;
 
-// the questions
+//------------------------------------- action
 const action = await p.select({
   message: "What do you wanna do ?",
   options: [
@@ -835,7 +839,7 @@ if (action === "settings") {
 // forget every checked file so this launch hashes them all again
 if (action === "repair") verified = {};
 
-// pick a ready modpack folder that the user put in .minecraft/modpacks
+//------------------------------------- modpack
 let modpackDir = null;
 let packVersion = null;
 if (action === "modpack") {
@@ -1223,7 +1227,7 @@ function applyReplacements(argument) {
   });
 }
 
-jvmArguments.push(`-Xmx${memNumber}G`);
+jvmArguments.push(`-Xmx${memoryGb}G`);
 const finalJvmArguments = jvmArguments.map(applyReplacements);
 const finalGameArguments = gameArguments.map(applyReplacements);
 const javaArguments = [
