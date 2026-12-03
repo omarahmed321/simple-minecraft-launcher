@@ -23,6 +23,9 @@ import {
 // ============================================================================
 process.title = "simple-launcher";
 
+// the child closes with this to ask the parent for a fresh child
+const RESTART_EXIT_CODE = 2;
+
 // linux and mac can swap the launcher with a fresh copy so no manager is needed
 const canSwap =
   process.platform !== "win32" && typeof process.execve === "function";
@@ -38,7 +41,7 @@ if (!canSwap && !process.env.LAUNCHER_CHILD) {
       stdio: "inherit",
       env: { ...process.env, LAUNCHER_CHILD: launcher ? "restart" : "first" },
     });
-  } while (launcher.status === 2);
+  } while (launcher.status === RESTART_EXIT_CODE);
   process.exit(launcher.status ?? 0);
 }
 
@@ -69,7 +72,7 @@ const LOGO = [
   "╚══════╝╚══════╝",
 ];
 const PURPLE = "\x1b[38;2;166;120;240m";
-const RESET = "\x1b[39m";
+const RESET_COLOR = "\x1b[39m";
 
 const BASE_DIR = import.meta.dirname;
 // windows drops spaces at the end of folder names so java cant find its own files like in Desktop\ \games
@@ -112,6 +115,10 @@ const JAVA_RUNTIME_PLATFORMS = {
   "win32-arm64": "windows-arm64",
 };
 
+const LIBRARIES_DIR = path.join(MINECRAFT_DIR, "libraries");
+const DOWNLOAD_TRIES = 3;
+const RETRY_WAIT_MS = 1000;
+
 // ============================================================================
 // going back and exiting
 // ============================================================================
@@ -127,7 +134,7 @@ function restartLauncher() {
       },
     );
   }
-  process.exit(2);
+  process.exit(RESTART_EXIT_CODE);
 }
 
 // waits so the person can read the error before going back
@@ -220,12 +227,14 @@ async function limiter(worker, assets, limit, title) {
 
 // 3 tries so one bad second of internet doesnt stop everything
 async function checkDownloading(url) {
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
     try {
       const response = await fetch(url);
       if (response.ok) return response;
-    } catch {}
-    if (attempt < 3) await sleep(1000 * attempt);
+    } catch {
+      // no internet or the server did not answer so it tries again
+    }
+    if (attempt < DOWNLOAD_TRIES) await sleep(RETRY_WAIT_MS * attempt);
   }
   await backToMenu(
     `Could not download ${path.basename(url)}. Check your internet and try again.`,
@@ -273,11 +282,7 @@ async function downloadFile(url, filePath, sha1) {
 async function downloadLibrary(file) {
   // forge makes some libraries itself so they have no url
   if (!file.url) return;
-  await downloadFile(
-    file.url,
-    path.join(MINECRAFT_DIR, "libraries", file.path),
-    file.sha1,
-  );
+  await downloadFile(file.url, path.join(LIBRARIES_DIR, file.path), file.sha1);
 }
 
 // gets one [name, info] pair from the asset index
@@ -351,7 +356,7 @@ const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
 const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 //--------- intro  lines with clack
-console.log(PURPLE + LOGO.join("\n") + RESET);
+console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
 console.log();
 p.intro("Simple Launcher");
