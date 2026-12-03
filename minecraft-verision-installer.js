@@ -649,7 +649,7 @@ async function editSettings() {
       })),
     ],
   });
-  if (p.isCancel(name) || name === "back") return;
+  if (p.isCancel(name) || name === "back") return false;
   // download limits need at least 1 or nothing would download
   let min = 0;
   if (name.endsWith("_LIMIT")) min = 1;
@@ -672,11 +672,13 @@ async function editSettings() {
       if (name === "AUTO_UPDATE" && number > 1) return "1 is on and 0 is off";
     },
   });
-  if (p.isCancel(value)) return;
+  if (p.isCancel(value)) return true;
 
   currentSettings[name] = name === "JAVA_PATH" ? value.trim() : Number(value);
   await writeFile(SETTINGS_PATH, JSON.stringify(currentSettings, null, 2));
   p.log.success(`${name} saved`);
+  savedSettings = currentSettings;
+  return true;
 }
 
 // returns the newest version number on GitHub or null with no internet
@@ -827,9 +829,11 @@ const action = await p.select({
 });
 exitIfCancelled(action);
 if (action === "exit") process.exit(0);
-// settings are read once when the launcher starts so it opens again to use the new ones
+
+// stays in settings until back so many settings can be changed in one go
 if (action === "settings") {
-  await editSettings();
+  let keepEditing = true;
+  while (keepEditing) keepEditing = await editSettings();
   restartLauncher();
 }
 // forget every checked file so this launch hashes them all again
