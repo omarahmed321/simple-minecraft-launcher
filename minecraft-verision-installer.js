@@ -136,7 +136,9 @@ function restartLauncher() {
 
 // waits so the person can read the error before going back
 async function waitForEnter() {
-  const answer = await p.text({ message: "Press Enter to go back to the menu" });
+  const answer = await p.text({
+    message: "Press Enter to go back to the menu",
+  });
   exitIfCancelled(answer);
 }
 
@@ -183,7 +185,6 @@ async function showAnimatedText(text, time) {
   await sleep(time);
   animation.stop();
 }
-
 
 // ============================================================================
 // downloads
@@ -242,7 +243,11 @@ async function checkSha1(filePath, expectedSha1) {
   const { size, mtimeMs } = await stat(filePath);
   // a file that passed before and did not change skips the hashing
   const [savedSize, savedTime, savedSha1] = verified[key] ?? [];
-  if (savedSize === size && savedTime === mtimeMs && savedSha1 === expectedSha1) {
+  if (
+    savedSize === size &&
+    savedTime === mtimeMs &&
+    savedSha1 === expectedSha1
+  ) {
     return true;
   }
 
@@ -285,7 +290,6 @@ async function downloadAsset([, asset]) {
     asset.hash,
   );
 }
-
 
 // ============================================================================
 // versions
@@ -371,11 +375,10 @@ function getPackVersionId(minecraftVersion, loader) {
   return `${name}-loader-${loaderVersion}-${minecraftVersion}`;
 }
 
-
 // ============================================================================
 // java
 // ============================================================================
-// 1.8.0_392 → 8 and 21.0.5 -> 21
+// 1.8.0_392 -. 8 and 21.0.5 -> 21
 function parseJavaVersion(versionText) {
   const parts = versionText.split(".");
   // java 8 and older wrote their version as 1.8 so the real number is the second one
@@ -404,7 +407,7 @@ function runJavaVersion(javaPath) {
 }
 
 async function getJavaVersion(javaPath) {
-  // java is inside home/bin so going up twice gives the java folder
+  // java-runtime-epsilon/bin/java.exe -> java-runtime-epsilon where the release file is
   const javaHome = path.dirname(path.dirname(javaPath));
   return (await readReleaseFile(javaHome)) ?? runJavaVersion(javaPath);
 }
@@ -470,7 +473,6 @@ async function downloadJava(component) {
   await rm(javaHome, { recursive: true, force: true });
   await rename(tempHome, javaHome);
 }
-
 
 //--------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
@@ -586,11 +588,6 @@ function applyReplacements(argument) {
       : placeholder;
   });
 }
-
-
-
-
-
 
 // reads the saved profiles or an empty list the first time lol + error handling
 async function loadProfiles() {
@@ -749,8 +746,6 @@ async function updateLauncher() {
     );
   }
 }
-
-
 
 //-------- Update Checking
 // checks if there is a newier version
