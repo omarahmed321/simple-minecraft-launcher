@@ -650,6 +650,66 @@ async function editSettings() {
 }
 
 // ============================================================================
+// delete menu
+// ============================================================================
+// returns false when the person is done so repeatUntilBack stops
+async function deleteMenu() {
+  const versions = await getInstalledVersions();
+  const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
+  const modpacks = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
+  const choice = await p.select({
+    message: "What do you wanna delete ?",
+    options: [
+      { value: "back", label: "[back]" },
+      ...versions.map((id) => ({
+        value: { name: id, isModpack: false },
+        label: id,
+        hint: "version",
+      })),
+      ...modpacks.map((name) => ({
+        value: { name, isModpack: true },
+        label: name,
+        hint: "modpack",
+      })),
+    ],
+  });
+  if (p.isCancel(choice) || choice === "back") return false;
+
+  const isSure = await p.confirm({
+    message: `Delete "${choice.name}" ?`,
+    initialValue: false,
+  });
+  if (p.isCancel(isSure) || !isSure) return true;
+
+  if (choice.isModpack) {
+    await rm(path.join(MODPACKS_DIR, choice.name), {
+      recursive: true,
+      force: true,
+    });
+  } else {
+    await rm(path.join(MINECRAFT_DIR, "versions", choice.name), {
+      recursive: true,
+      force: true,
+    });
+    const deleteWorlds = await p.confirm({
+      message: "Delete its worlds and mods too ?",
+      initialValue: false,
+    });
+    if (!p.isCancel(deleteWorlds) && deleteWorlds) {
+      await rm(path.join(MINECRAFT_DIR, "instances", choice.name), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+  p.log.success(`${choice.name} deleted`);
+  return true;
+}
+
+// ============================================================================
 // launcher updates
 // ============================================================================
 // null means no internet so the launcher just keeps going
@@ -845,6 +905,7 @@ const action = await p.select({
     { value: "modpack", label: "run a modpack" },
     { value: "install", label: "install new version" },
     { value: "repair", label: "repair an installed version" },
+    { value: "delete", label: "delete a version or modpack" },
     { value: "settings", label: "Settings" },
     { value: "exit", label: "Exit" },
   ],
@@ -855,6 +916,10 @@ if (action === "exit") process.exit(0);
 // stays in settings until back so many settings can be changed in one go
 if (action === "settings") {
   await repeatUntilBack(editSettings);
+  restartLauncher();
+}
+if (action === "delete") {
+  await repeatUntilBack(deleteMenu);
   restartLauncher();
 }
 // forget every checked file so this launch hashes them all again
