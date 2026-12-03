@@ -22,10 +22,11 @@ if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.25.JDK --accep
 
 choice /m "Interested in adding desktop shortcut with icon"
 rem copy the icon somewhere fixed so moving the folder dont break it
+rem a copy of the shortcut also goes in the launcher folder so it is easy to find there
 if %errorlevel%==1 (
   mkdir "%LOCALAPPDATA%\SimpleLauncher" 2>nul
   copy /y "%~dp0assets\icon.ico" "%LOCALAPPDATA%\SimpleLauncher\icon.ico" >nul
-  powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); if (-not (Test-Path $d)) { $d=[Environment]::GetFolderPath('Programs'); Write-Host 'Desktop folder not found the shortcut was added to the start menu instead.' }; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Simple Minecraft Launcher (SL).lnk'); $s.TargetPath='%~dp0run.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%LOCALAPPDATA%\SimpleLauncher\icon.ico'; $s.Save()"
+  powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); if (-not (Test-Path $d)) { $d=[Environment]::GetFolderPath('Programs'); Write-Host 'Desktop folder not found the shortcut was added to the start menu instead.' }; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Simple Minecraft Launcher (SL).lnk'); $s.TargetPath='%~dp0run.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%LOCALAPPDATA%\SimpleLauncher\icon.ico'; $s.Save(); Copy-Item $s.FullName '%~dp0.'"
 )
 
 explorer.exe "%~dp0."

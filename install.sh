@@ -79,6 +79,9 @@ if [ "$answer" = "y" ]; then
   echo "Icon=$HOME/.local/share/icons/simple-minecraft-launcher.png" >> "$shortcut"
   echo "Terminal=true" >> "$shortcut"
   echo "Categories=Game;" >> "$shortcut"
+  # a copy in the launcher folder so it is easy to find there too
+  cp "$shortcut" ./
+  chmod +x simple-minecraft-launcher.desktop
   # also put it on the desktop if there is one
   if [ -d ~/Desktop ]; then
     cp "$shortcut" ~/Desktop/
