@@ -741,14 +741,7 @@ const nativeExtension =
 const ARCH_MAP = { x64: "x86_64", ia32: "x86", arm64: "arm64" };
 const minecraftArch = ARCH_MAP[process.arch];
 
-// function that has regex replaces the arguments ${im here} replaces im here with the replacements table
-function applyReplacements(argument) {
-  return argument.replace(/\$\{(\w+)\}/g, (placeholder) => {
-    return placeholder in replacements
-      ? replacements[placeholder]
-      : placeholder;
-  });
-}
+
 //------------------------------------- Update Checking
 // checks if there is a newier version
 const localPackage = JSON.parse(
@@ -1216,6 +1209,15 @@ const replacements = {
 
   "${assets_index_name}": versionJson.assetIndex.id,
 };
+
+// ${auth_player_name} -> Omar using the table above
+function applyReplacements(argument) {
+  return argument.replace(/\$\{(\w+)\}/g, (placeholder) => {
+    return placeholder in replacements
+      ? replacements[placeholder]
+      : placeholder;
+  });
+}
 
 jvmArguments.push(`-Xmx${memNumber}G`);
 const finalJvmArguments = jvmArguments.map(applyReplacements);
