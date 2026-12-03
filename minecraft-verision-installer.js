@@ -484,7 +484,7 @@ async function loadProfiles() {
     return data.profiles;
   } catch {
     console.log(
-      "profiles.json has a mistake in it. fix it or delete it to start with no profiles.",
+      "profiles.json has a mistake in it. fix it or delete it to start with no profiles",
     );
     process.exit(1);
   }
@@ -497,7 +497,7 @@ async function saveProfiles(profiles) {
 async function createProfile(profiles) {
   const name = await p.text({
     message: "The name of the user in the game?",
-    placeholder: "Steve",
+    placeholder: "Omar",
     validate: (value) => {
       if (!/^\w{3,16}$/.test(value)) {
         return "username must be 3-16 characters, letters, numbers, and u can use _";
@@ -509,9 +509,9 @@ async function createProfile(profiles) {
   const memoryAnswer = await p.text({
     message:
       "How much memory u wanna the game allocate (write number for example 3)?",
-    placeholder: "3",
+    placeholder: "8",
     validate: (value) => {
-      // Number ignores spaces so " 3 " still counts
+      // Number ignores spaces so "8 " still counts
       const number = Number(value);
       if (!Number.isInteger(number) || number < 1 || number > 32) {
         return "Memory must be a whole number between 1 and 32";
@@ -650,7 +650,7 @@ async function updateLauncher() {
   }
 }
 
-//--------- settings.json
+//------------------------------------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
   await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
 }
@@ -680,7 +680,7 @@ const {
   VERSIONS_SHOWN_LIMIT,
 } = { ...DEFAULT_SETTINGS, ...savedSettings };
 
-//--------- verified.json
+//------------------------------------- verified.json
 // files that already passed sha1 with their size and time so they are not hashed again
 let verified = {};
 if (existsSync(VERIFIED_PATH)) {
@@ -692,7 +692,7 @@ if (existsSync(VERIFIED_PATH)) {
 }
 // make the modpacks folder so people see where to put them
 await mkdir(MODPACKS_DIR, { recursive: true });
-//--------- margin
+//------------------------------------- margin
 
 const margin = " ".repeat(validMargin("MARGIN_LEFT", MARGIN_LEFT, 40));
 const printOnScreen = process.stdout.write.bind(process.stdout);
@@ -710,13 +710,13 @@ const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
 // starts asking github now so it runs while the animation plays
 const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
-//--------- intro  lines with clack
+//------------------------------------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
 console.log();
 p.intro("Simple Launcher");
 
-//--------- Platform
+//------------------------------------- Platform
 const platform = os.platform();
 const minecraftPlatform =
   platform == "win32"
@@ -748,7 +748,8 @@ function applyReplacements(argument) {
       ? replacements[placeholder]
       : placeholder;
   });
-} //-------- Update Checking
+}
+//------------------------------------- Update Checking
 // checks if there is a newier version
 const localPackage = JSON.parse(
   await readFile(path.join(BASE_DIR, "package.json"), "utf8"),
@@ -784,7 +785,7 @@ if (latestVersion && latestVersion !== localPackage.version) {
     }
   }
 }
-//--------- Profile
+//------------------------------------- Profile
 const profiles = await loadProfiles();
 // with no saved profiles, skip the list and go straight to creating one
 let profile = "new";
@@ -931,11 +932,11 @@ if (versionJson.inheritsFrom) {
   jarId = parentId;
 }
 const jarPath = path.join(MINECRAFT_DIR, "versions", jarId, `${jarId}.jar`);
-// -----
+
 const requiredJava = versionJson.javaVersion?.majorVersion ?? 8;
 p.log.info(`Required Java: ${requiredJava}`);
 const offlineUUID = getOfflineUUID(username);
-//--------- Version
+//------------------------------------- Version
 
 const libFiles = [];
 for (const lib of versionJson.libraries) {
@@ -974,7 +975,7 @@ for (const lib of versionJson.libraries) {
     libFiles.push(file);
   }
 }
-//--------- Java Check
+//------------------------------------- Java Check
 
 let javaPath = await findJava(requiredJava);
 // the exact java was not found so it offers to download it
@@ -1002,7 +1003,7 @@ if (installedJava < requiredJava) {
   );
 }
 
-//--------- Client.jar
+//------------------------------------- Client.jar
 await mkdir(versionDir, { recursive: true });
 await mkdir(gameDir, { recursive: true });
 // launcher json for other instances
@@ -1010,7 +1011,6 @@ const profilesPath = path.join(MINECRAFT_DIR, "launcher_profiles.json");
 if (!existsSync(profilesPath)) {
   await writeFile(profilesPath, JSON.stringify({ profiles: {} }));
 }
-//----
 
 if (selectedVersion.url) {
   await writeFile(
@@ -1037,7 +1037,7 @@ if (jarId !== selectedVersion.id) {
   if (!existsSync(classpathJar)) await copyFile(jarPath, classpathJar);
 }
 
-//--------- Libraries
+//------------------------------------- Libraries
 
 // same as assets so a version checks its libraries only once
 const librariesKey = `libraries-${selectedVersion.id}`;
@@ -1050,7 +1050,7 @@ if (!verified[librariesKey]) {
   );
   verified[librariesKey] = true;
 }
-//--------- Assets
+//-------------------------------------Assets
 const indexPath = path.join(
   MINECRAFT_DIR,
   "assets",
@@ -1080,7 +1080,7 @@ if (!verified[assetsKey]) {
   verified[assetsKey] = true;
 }
 
-//--------- Legacy assets (versions before 1.7.3 look for files by name, not by hash)
+//-------------------------------------Legacy assets (versions before 1.7.3 look for files by name, not by hash)
 let gameAssetsDir = `${MINECRAFT_DIR}/assets`;
 if (assetIndex.map_to_resources)
   gameAssetsDir = path.join(gameDir, "resources");
@@ -1108,12 +1108,12 @@ if (assetIndex.map_to_resources || assetIndex.virtual) {
   }
 }
 
-//--------- Natives
+//-------------------------------------Natives
 const nativeLibFiles = libFiles.filter((file) => file.isNative);
 // ---------------------------------------------------------------------------------------------
 // now we have downloaded all the required files we need to do (extraction,manage launch arguments & class path ,launch the game )
 
-//--------- Extraction
+//-------------------------------------Extraction
 // make all the natives from .jar (zipped data) to .so files and more
 // natives come out of the jars only once for each version
 const nativesKey = `natives-${selectedVersion.id}`;
@@ -1140,14 +1140,14 @@ if (!verified[nativesKey]) {
   verified[nativesKey] = true;
 }
 
-//--------- Classpath
+//-------------------------------------Classpath
 const libPaths = libFiles.map((file) => {
   return `${MINECRAFT_DIR}/libraries/${file.path}`;
 });
 const classpath = [classpathJar, ...libPaths];
 const classpathValue = classpath.join(path.delimiter);
 
-//--------- JvmArguments and GameArguments
+//-------------------------------------JvmArguments and GameArguments
 const jvmArguments = [];
 const gameArguments = [];
 if (versionJson.arguments) {
@@ -1190,7 +1190,7 @@ if (versionJson.arguments) {
   const oldGameArguments = versionJson.minecraftArguments.split(" ");
   gameArguments.push(...oldGameArguments);
 }
-//--------- Replacements
+//-------------------------------------Replacements
 const replacements = {
   "${library_directory}": `${MINECRAFT_DIR}/libraries`,
   "${classpath_separator}": path.delimiter,
@@ -1226,7 +1226,7 @@ const javaArguments = [
   ...finalGameArguments,
 ];
 
-//--------- verified.json save
+//-------------------------------------verified.json save
 // save the checked files so the next launch skips hashing them
 await writeFile(VERIFIED_PATH, JSON.stringify(verified));
 
@@ -1238,10 +1238,10 @@ if (action === "install") {
   if (p.isCancel(wantsToPlay) || !wantsToPlay) restartLauncher();
 }
 
-//--------- outro lines with clack
+//-------------------------------------outro lines with clack
 p.outro("Launching");
 await showAnimatedText("Yo Have Fun", OUTRO_ANIMATION_TIME);
-//--------- Launch
+//-------------------------------------Launch
 const minecraft = spawn(javaPath, javaArguments, {
   cwd: gameDir,
   stdio: "inherit",
