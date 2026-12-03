@@ -746,8 +746,7 @@ const minecraftPlatform = PLATFORMS[platform].minecraftName;
 const nativeExtension = PLATFORMS[platform].nativeExtension;
 const minecraftArch = ARCH_MAP[process.arch];
 
-//------------------------------------- Update Checking
-// checks if there is a newier version
+//------------------------------------- update check
 const localPackage = JSON.parse(
   await readFile(path.join(BASE_DIR, "package.json"), "utf8"),
 );
@@ -767,6 +766,7 @@ if (latestVersion && latestVersion !== localPackage.version) {
       const install = spawnSync("npm", ["install"], {
         cwd: BASE_DIR,
         stdio: "ignore",
+        // windows npm is npm.cmd so it only runs through a shell
         shell: true,
       });
       if (install.status !== 0) throw new Error("npm install failed");
