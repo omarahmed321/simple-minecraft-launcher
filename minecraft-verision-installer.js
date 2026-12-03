@@ -165,6 +165,13 @@ function exitIfCancelled(answer) {
   process.exit(0);
 }
 
+// shows the same menu again and again until it returns false
+async function repeatUntilBack(menu) {
+  while (await menu()) {}
+}
+
+// ============================================================================
+// printing
 // ============================================================================
 // printing
 // ============================================================================
@@ -847,8 +854,7 @@ if (action === "exit") process.exit(0);
 
 // stays in settings until back so many settings can be changed in one go
 if (action === "settings") {
-  let keepEditing = true;
-  while (keepEditing) keepEditing = await editSettings();
+  await repeatUntilBack(editSettings);
   restartLauncher();
 }
 // forget every checked file so this launch hashes them all again
