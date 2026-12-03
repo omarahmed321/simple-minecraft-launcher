@@ -45,14 +45,18 @@ if (!canSwap && !process.env.LAUNCHER_CHILD) {
 }
 
 
-//---- default settings settings.json next to the launcher overrides them
+
+// ============================================================================
+// constants
+// ============================================================================
+// settings.json next to the launcher overrides these
 const DEFAULT_SETTINGS = {
   JAVA_PATH: "java",
   AUTO_UPDATE: 1,
   LIBRARY_FILES_DOWNLOAD_LIMIT: 8,
   ASSET_DOWNLOAD_LIMIT: 16,
-  INTRO_ANIMATION_TIME: 1500,
-  OUTRO_ANIMATION_TIME: 1500,
+  INTRO_ANIMATION_TIME: 1000,
+  OUTRO_ANIMATION_TIME: 1000,
   BAR_SIZE: 20,
   BAR_RENDERING_DELAY: 16,
   MARGIN_LEFT: 4,
@@ -60,7 +64,6 @@ const DEFAULT_SETTINGS = {
   VERSIONS_SHOWN_LIMIT: 8,
 };
 
-//---- logo and colors
 const LOGO = [
   "███████╗██╗     ",
   "██╔════╝██║     ",
@@ -72,7 +75,6 @@ const LOGO = [
 const PURPLE = "\x1b[38;2;166;120;240m";
 const RESET = "\x1b[39m";
 
-// don't edit it
 const BASE_DIR = import.meta.dirname;
 // windows drops spaces at the end of folder names so java cant find its own files
 const hasBadFolder = BASE_DIR.split(path.sep).some(
@@ -85,17 +87,9 @@ if (hasBadFolder) {
 }
 const MINECRAFT_DIR = path.join(BASE_DIR, ".minecraft");
 const PROFILES_PATH = path.join(BASE_DIR, "profiles.json");
+const SETTINGS_PATH = path.join(BASE_DIR, "settings.json");
 const VERIFIED_PATH = path.join(MINECRAFT_DIR, "verified.json");
 const MODPACKS_DIR = path.join(MINECRAFT_DIR, "modpacks");
-const SETTINGS_PATH = path.join(BASE_DIR, "settings.json");
-const MANIFEST_URL =
-  "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-const ASSETS_URL = "https://resources.download.minecraft.net";
-const UPDATE_PACKAGE_URL =
-  "https://raw.githubusercontent.com/omarahmed321/simple-minecraft-launcher/main/package.json";
-const UPDATE_ZIP_URL =
-  "https://github.com/omarahmed321/simple-minecraft-launcher/archive/refs/heads/main.zip";
-
 const JAVA_RUNTIME_DIR = path.join(MINECRAFT_DIR, "runtime");
 const JAVA_SEARCH_DIRS = [
   JAVA_RUNTIME_DIR,
@@ -103,8 +97,16 @@ const JAVA_SEARCH_DIRS = [
   "C:\\Program Files\\Eclipse Adoptium",
 ];
 
+const MANIFEST_URL =
+  "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+const ASSETS_URL = "https://resources.download.minecraft.net";
 const JAVA_RUNTIME_URL =
   "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+const UPDATE_PACKAGE_URL =
+  "https://raw.githubusercontent.com/omarahmed321/simple-minecraft-launcher/main/package.json";
+const UPDATE_ZIP_URL =
+  "https://github.com/omarahmed321/simple-minecraft-launcher/archive/refs/heads/main.zip";
+
 // the name mojang uses for each system and cpu in the java runtime list
 const JAVA_RUNTIME_PLATFORMS = {
   "linux-x64": "linux",
