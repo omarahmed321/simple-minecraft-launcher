@@ -340,13 +340,26 @@ async function getModpacks() {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 }
+// starts early so the list is ready when install is picked and null means no internet
+async function prefetchManifest() {
+  try {
+    const response = await fetch(MANIFEST_URL);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
 
 // in the else section all other options cuz they deal with the local ones
 async function fetchAllVersions(action) {
   let shownVersions;
   if (action === "install") {
-    const response = await checkDownloading(MANIFEST_URL);
-    shownVersions = (await response.json()).versions;
+    let manifest = await manifestPromise;
+    // no internet at the start so it tries again with retries and a clear error
+    if (!manifest)
+      manifest = await (await checkDownloading(MANIFEST_URL)).json();
+    shownVersions = manifest.versions;
   } else {
     const installedIds = await getInstalledVersions();
     shownVersions = installedIds.map((id) => ({ id, type: "installed" }));
@@ -817,6 +830,7 @@ const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
 const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 
+const manifestPromise = prefetchManifest();
 //------------------------------------- intro  lines with clack
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
