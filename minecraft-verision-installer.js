@@ -95,7 +95,7 @@ const JAVA_SEARCH_DIRS = [
   "/usr/lib/jvm",
   "C:\\Program Files\\Eclipse Adoptium",
 ];
-
+const LIBRARIES_URL = "https://libraries.minecraft.net/";
 const MANIFEST_URL =
   "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const ASSETS_URL = "https://resources.download.minecraft.net";
@@ -123,6 +123,7 @@ const DOWNLOAD_TRIES = 3;
 const RETRY_WAIT_MS = 1000;
 const MAX_MARGIN_LEFT = 40;
 const MAX_MARGIN_TOP = 20;
+const BACK_OPTION = { value: "back", label: "[back]" };
 
 // mojang's name for each system and cpu and the file type the natives come in
 const PLATFORMS = {
@@ -176,13 +177,18 @@ async function repeatUntilBack(menu) {
 async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, "utf8"));
 }
+// null, 2 keeps the file readable for people who open it
+
+async function writeJson(filePath, data) {
+  await writeFile(filePath, JSON.stringify(data, null, 2));
+}
 
 async function deleteFolder(folderPath) {
   await rm(folderPath, { recursive: true, force: true });
 }
 
 async function saveVerified() {
-  await writeFile(VERIFIED_PATH, JSON.stringify(verified));
+  await writeJson(VERIFIED_PATH, verified);
 }
 
 // ============================================================================
@@ -302,6 +308,15 @@ async function downloadFile(url, filePath, sha1) {
     );
   }
 }
+// artifact and classifier downloads have the same shape so both become one file entry
+function libraryFile(download, isNative) {
+  return {
+    path: download.path,
+    url: download.url,
+    sha1: download.sha1,
+    isNative,
+  };
+}
 
 async function downloadLibrary(file) {
   // forge makes some libraries itself so they have no url
@@ -309,11 +324,14 @@ async function downloadLibrary(file) {
   await downloadFile(file.url, path.join(LIBRARIES_DIR, file.path), file.sha1);
 }
 
-// gets one [name, info] pair from the asset index
+// assets are saved in a folder named after the first 2 letters of their sha1
+// abcd1234 -> ab/abcd1234
+function assetHashPath(hash) {
+  return `${hash.substring(0, 2)}/${hash}`;
+}
 
 async function downloadAsset([, asset]) {
-  // assets are saved in a folder named after the first 2 letters of their sha1
-  const hashPath = `${asset.hash.substring(0, 2)}/${asset.hash}`;
+  const hashPath = assetHashPath(asset.hash);
   await downloadFile(
     `${ASSETS_URL}/${hashPath}`,
     path.join(ASSETS_DIR, "objects", hashPath),
@@ -357,8 +375,7 @@ async function fetchAllVersions(action) {
   if (action === "install") {
     let manifest = await manifestPromise;
     // no internet at the start so it tries again with retries and a clear error
-    if (!manifest)
-      manifest = await (await checkDownloading(MANIFEST_URL)).json();
+    if (!manifest) manifest = await fetchJson(MANIFEST_URL);
     shownVersions = manifest.versions;
   } else {
     const installedIds = await getInstalledVersions();
@@ -368,8 +385,8 @@ async function fetchAllVersions(action) {
   return shownVersions;
 }
 
-async function getVersionJson(versionUrl) {
-  const response = await checkDownloading(versionUrl);
+async function fetchJson(url) {
+  const response = await checkDownloading(url);
   return response.json();
 }
 
@@ -506,14 +523,14 @@ async function findJava(requiredJava) {
 // gets the same java the official launcher uses into .minecraft/runtime where findJava looks first
 async function downloadJava(component) {
   const javaPlatform = JAVA_RUNTIME_PLATFORMS[`${platform}-${process.arch}`];
-  const allRuntimes = await (await checkDownloading(JAVA_RUNTIME_URL)).json();
+  const allRuntimes = await fetchJson(JAVA_RUNTIME_URL);
   const runtime = allRuntimes[javaPlatform]?.[component]?.[0];
   if (!runtime) {
     p.log.warn(`Mojang has no ${component} for this system`);
     return;
   }
 
-  const manifest = await (await checkDownloading(runtime.manifest.url)).json();
+  const manifest = await fetchJson(runtime.manifest.url);
   const javaHome = path.join(JAVA_RUNTIME_DIR, component);
   // download in a temp folder so a half java never looks like a real one
   const tempHome = `${javaHome}-download`;
@@ -556,7 +573,7 @@ async function loadProfiles() {
 }
 
 async function saveProfiles(profiles) {
-  await writeFile(PROFILES_PATH, JSON.stringify({ profiles }, null, 2));
+  await writeJson(PROFILES_PATH, { profiles });
 }
 
 async function createProfile(profiles) {
@@ -596,7 +613,7 @@ async function removeProfile(profiles) {
   const toRemove = await p.select({
     message: "Which profile do you wanna remove ?",
     options: [
-      { value: "back", label: "[back]" },
+      BACK_OPTION,
       ...profiles.map((saved) => ({
         value: saved,
         label: saved.name,
@@ -642,7 +659,7 @@ async function editSettings() {
   const name = await p.select({
     message: "which setting you wanna change ?",
     options: [
-      { value: "back", label: "[back]" },
+      BACK_OPTION,
       ...Object.keys(DEFAULT_SETTINGS).map((name) => ({
         value: name,
         label: name,
@@ -675,7 +692,7 @@ async function editSettings() {
   if (p.isCancel(value)) return true;
 
   currentSettings[name] = name === "JAVA_PATH" ? value.trim() : Number(value);
-  await writeFile(SETTINGS_PATH, JSON.stringify(currentSettings, null, 2));
+  await writeJson(SETTINGS_PATH, currentSettings);
   p.log.success(`${name} saved`);
   // the next edit starts from this one or it would bring back the old value
   savedSettings = currentSettings;
@@ -693,7 +710,7 @@ async function deleteMenu() {
   const choice = await p.select({
     message: "What do you wanna delete ?",
     options: [
-      { value: "back", label: "[back]" },
+      BACK_OPTION,
       ...versions.map((id) => ({
         value: { name: id, isModpack: false },
         label: id,
@@ -768,7 +785,7 @@ async function updateLauncher() {
 // ============================================================================
 //------------------------------------- settings.json
 if (!existsSync(SETTINGS_PATH)) {
-  await writeFile(SETTINGS_PATH, JSON.stringify(DEFAULT_SETTINGS, null, 2));
+  await writeJson(SETTINGS_PATH, DEFAULT_SETTINGS);
 }
 
 let savedSettings;
@@ -944,7 +961,6 @@ if (action === "repair") verified = {};
 let modpackDir = null;
 let packVersion = null;
 if (action === "modpack") {
-  // only folders count since a zip or any file is not a ready modpack
   const packs = await getModpacks();
   if (packs.length === 0) {
     await backToMenu(
@@ -954,7 +970,7 @@ if (action === "modpack") {
   const pack = await p.select({
     message: "Choose a modpack",
     options: [
-      { value: "back", label: "[back]" },
+      BACK_OPTION,
       ...packs.map((name) => ({ value: name, label: name })),
     ],
   });
@@ -984,7 +1000,7 @@ const selectedVersion = packVersion
       placeholder: "write here the version",
       maxItems: VERSIONS_SHOWN_LIMIT,
       options: [
-        { value: "back", label: "[back]" },
+        BACK_OPTION,
         ...shownVersions.map((version) => ({
           value: version,
           label: version.id,
@@ -998,11 +1014,11 @@ exitIfCancelled(selectedVersion);
 const versionDir = path.join(VERSIONS_DIR, selectedVersion.id);
 // a modpack plays from its own folder and a normal version from instances
 const gameDir = modpackDir ?? path.join(INSTANCES_DIR, selectedVersion.id);
+const jsonPath = path.join(versionDir, `${selectedVersion.id}.json`);
 let versionJson;
 if (selectedVersion.url) {
-  versionJson = await getVersionJson(selectedVersion.url);
+  versionJson = await fetchJson(selectedVersion.url);
 } else {
-  const jsonPath = path.join(versionDir, `${selectedVersion.id}.json`);
   versionJson = await readJson(jsonPath);
 }
 let jarId = selectedVersion.id;
@@ -1033,37 +1049,22 @@ const libFiles = [];
 for (const lib of versionJson.libraries) {
   if (!isAllowed(lib.rules)) continue;
   if (!lib.downloads) {
-    const baseUrl = lib.url ?? "https://libraries.minecraft.net/";
     const libPath = mavenToPath(lib.name);
     libFiles.push({
       path: libPath,
-      url: baseUrl + libPath,
+      url: (lib.url ?? LIBRARIES_URL) + libPath,
       sha1: lib.sha1,
       isNative: false,
     });
     continue;
   }
-  if (lib.downloads?.artifact) {
-    const libArtifact = lib.downloads.artifact;
-    const file = {
-      path: libArtifact.path,
-      url: libArtifact.url,
-      sha1: libArtifact.sha1,
-      isNative: lib.name.includes("natives"),
-    };
-    libFiles.push(file);
+  const { artifact, classifiers } = lib.downloads;
+  if (artifact) {
+    libFiles.push(libraryFile(artifact, lib.name.includes("natives")));
   }
   const libNative = lib.natives?.[minecraftPlatform]?.replace("${arch}", "64");
-  const libClassifier = lib.downloads?.classifiers?.[libNative];
-  if (libClassifier) {
-    const file = {
-      path: libClassifier.path,
-      url: libClassifier.url,
-      sha1: libClassifier.sha1,
-      isNative: true,
-    };
-    libFiles.push(file);
-  }
+  const libClassifier = classifiers?.[libNative];
+  if (libClassifier) libFiles.push(libraryFile(libClassifier, true));
 }
 //------------------------------------- java
 let javaPath = await findJava(requiredJava);
@@ -1098,14 +1099,11 @@ await mkdir(gameDir, { recursive: true });
 // the forge installer refuses to run without this file
 const profilesPath = path.join(MINECRAFT_DIR, "launcher_profiles.json");
 if (!existsSync(profilesPath)) {
-  await writeFile(profilesPath, JSON.stringify({ profiles: {} }));
+  await writeJson(profilesPath, { profiles: {} });
 }
 
 if (selectedVersion.url) {
-  await writeFile(
-    `${versionDir}/${selectedVersion.id}.json`,
-    JSON.stringify(versionJson),
-  );
+  await writeJson(jsonPath, versionJson);
 }
 
 // only says downloading when the jar is missing or broken
@@ -1183,8 +1181,7 @@ if (assetIndex.map_to_resources || assetIndex.virtual) {
     const hashFile = path.join(
       ASSETS_DIR,
       "objects",
-      asset.hash.substring(0, 2),
-      asset.hash,
+      assetHashPath(asset.hash),
     );
     await mkdir(path.dirname(target), { recursive: true });
     await copyFile(hashFile, target);
