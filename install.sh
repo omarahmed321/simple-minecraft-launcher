@@ -9,6 +9,7 @@ if command -v pacman >/dev/null; then
   java17="jdk17-openjdk"
   java21="jdk21-openjdk"
   java25="jdk-openjdk"
+  xrandr="xorg-xrandr"
   update="sudo pacman -Syu"
 
 elif command -v apt-get >/dev/null; then
@@ -18,6 +19,7 @@ elif command -v apt-get >/dev/null; then
   java17="openjdk-17-jre"
   java21="openjdk-21-jre"
   java25="openjdk-25-jre"
+  xrandr="x11-xserver-utils"
   update="sudo apt update && sudo apt upgrade"
 
 elif command -v dnf >/dev/null; then
@@ -27,6 +29,7 @@ elif command -v dnf >/dev/null; then
   java17="java-17-openjdk"
   java21="java-21-openjdk"
   java25="java-latest-openjdk"
+  xrandr="xrandr"
   update="sudo dnf upgrade"
 
 else
@@ -59,6 +62,11 @@ echo
 if ! node -v >/dev/null 2>&1; then
   echo "Node.js was not found, installing it..."
   $install $node
+fi
+# minecraft before 1.13 cant open its window without xrandr
+if ! command -v xrandr >/dev/null; then
+  echo "xrandr was not found, installing it..."
+  $install $xrandr
 fi
 ask_install "Have you already installed java 8 (minecraft 1.16.5 and older) in the default folder" "$install $java8"
 ask_install "Have you already installed java 17 (minecraft 1.17 to 1.20.4) in the default folder" "$install $java17"
