@@ -123,6 +123,8 @@ const DOWNLOAD_TRIES = 3;
 const RETRY_WAIT_MS = 1000;
 const MAX_MARGIN_LEFT = 40;
 const MAX_MARGIN_TOP = 20;
+// authlib in these versions turns off multiplayer for offline accounts
+const FAKE_AUTH_VERSIONS = ["1.16.4", "1.16.5"];
 const BACK_OPTION = { value: "back", label: "[back]" };
 
 // mojang's name for each system and cpu and the file type the natives come in
@@ -1267,6 +1269,17 @@ function applyReplacements(argument) {
 }
 
 jvmArguments.push(`-Xmx${memoryGb}G`);
+// a fake host makes the multiplayer check fail and a failed check leaves multiplayer on
+// jarId so fabric or forge on 1.16.5 gets the fix too
+if (FAKE_AUTH_VERSIONS.includes(jarId)) {
+  jvmArguments.push(
+    "-Dminecraft.api.env=custom",
+    "-Dminecraft.api.auth.host=https://nope.invalid",
+    "-Dminecraft.api.account.host=https://nope.invalid",
+    "-Dminecraft.api.session.host=https://nope.invalid",
+    "-Dminecraft.api.services.host=https://nope.invalid",
+  );
+}
 const finalJvmArguments = jvmArguments.map(applyReplacements);
 const finalGameArguments = gameArguments.map(applyReplacements);
 const javaArguments = [
