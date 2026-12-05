@@ -43,6 +43,7 @@ set "icon_json=%icon:\=\\%"
 set "profile_dir=%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\SimpleLauncher"
 set "profile=%profile_dir%\simple-launcher.json"
 mkdir "%profile_dir%" 2>nul
+rem a black background so the see through part is not tinted gray
 > "%profile%" echo {
 >>"%profile%" echo   "profiles": [{
 >>"%profile%" echo     "name": "Simple Launcher",
@@ -51,9 +52,10 @@ mkdir "%profile_dir%" 2>nul
 >>"%profile%" echo     "commandline": "cmd.exe /c \"%launcher_json%run.bat\"",
 >>"%profile%" echo     "startingDirectory": "%launcher_json%",
 >>"%profile%" echo     "icon": "%icon_json%",
->>"%profile%" echo     "opacity": 70,
->>"%profile%" echo     "useAcrylic": true,
->>"%profile%" echo     "colorScheme": "One Half Dark"
+>>"%profile%" echo     "colorScheme": "One Half Dark",
+>>"%profile%" echo     "background": "#000000",
+>>"%profile%" echo     "opacity": 60,
+>>"%profile%" echo     "useAcrylic": true
 >>"%profile%" echo   }]
 >>"%profile%" echo }
 
