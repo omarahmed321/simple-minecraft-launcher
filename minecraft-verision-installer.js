@@ -870,10 +870,8 @@ process.stdout.write(
   "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
 );
 
-// a git copy has unsaved work that the update zip would overwrite
-const isDevCopy = existsSync(path.join(BASE_DIR, ".git"));
 // starts asking github now so it runs while the intro plays
-const skipUpdateCheck = isDevCopy || isRestart || AUTO_UPDATE === 0;
+const skipUpdateCheck = isRestart || AUTO_UPDATE === 0;
 const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 
 const manifestPromise = prefetchManifest();
@@ -897,7 +895,10 @@ const minecraftArch = ARCH_MAP[process.arch];
 const localPackage = await readJson(path.join(BASE_DIR, "package.json"));
 const latestVersion = await latestVersionPromise;
 
-if (latestVersion && latestVersion !== localPackage.version) {
+// numeric so 0.6.10 counts as newer than 0.6.9 and a dev copy ahead of github is never sent back
+const isNewer =
+  latestVersion?.localeCompare(localPackage.version, undefined, { numeric: true }) > 0;
+if (isNewer) {
   const wantsUpdate = await p.confirm({
     message: `Update available (${localPackage.version} → ${latestVersion}). Update now?`,
   });
