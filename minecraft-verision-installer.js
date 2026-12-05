@@ -189,8 +189,18 @@ async function deleteFolder(folderPath) {
   await rm(folderPath, { recursive: true, force: true });
 }
 
-async function saveVerified() {
-  await writeJson(VERIFIED_PATH, verified);
+// another launcher may have saved files it checked so its keys stay and ours win
+// forget is for keys a crash wants checked again so the merge cant bring them back
+async function saveVerified(forget = []) {
+  let saved = {};
+  try {
+    saved = await readJson(VERIFIED_PATH);
+  } catch {
+    // no file yet or a broken one so there is nothing to keep
+  }
+  const merged = { ...saved, ...verified };
+  for (const key of forget) delete merged[key];
+  await writeJson(VERIFIED_PATH, merged);
 }
 
 // ============================================================================
@@ -302,7 +312,11 @@ async function downloadFile(url, filePath, sha1) {
   if (await checkSha1(filePath, sha1)) return;
   const response = await checkDownloading(url);
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, response.body);
+  // two launchers can download the same file at once so each writes its own copy
+  // and rename swaps it in whole so nobody ever reads a half written file
+  const tempPath = `${filePath}.${process.pid}.tmp`;
+  await writeFile(tempPath, response.body);
+  await rename(tempPath, filePath);
   // catches a broken download right away
   if (!(await checkSha1(filePath, sha1))) {
     await backToMenu(
@@ -310,6 +324,7 @@ async function downloadFile(url, filePath, sha1) {
     );
   }
 }
+
 // artifact and classifier downloads have the same shape so both become one file entry
 function libraryFile(download, isNative) {
   return {
@@ -1317,19 +1332,22 @@ minecraft.on("close", async (code) => {
   // 0 means the game was closed normally so go back right away
   if (code !== 0) {
     // a crash may mean a broken file so the next launch checks everything again
-    delete verified[assetsKey];
-    delete verified[librariesKey];
-    delete verified[nativesKey];
-    delete verified[`java-${javaPath}`];
-    await saveVerified();
+    await saveVerified([
+      assetsKey,
+      librariesKey,
+      nativesKey,
+      `java-${javaPath}`,
+    ]);
 
-      p.log.error(
+    p.log.error(
       `Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`,
     );
     // old versions cant open their window on linux without xrandr and the crash log never says it
     const hasXrandr = spawnSync("sh", ["-c", "command -v xrandr"]).status === 0;
     if (platform === "linux" && !hasXrandr) {
-      p.log.warn("xrandr is missing and old versions need it. run ./install.sh again to get it.");
+      p.log.warn(
+        "xrandr is missing and old versions need it. run ./install.sh again to get it.",
+      );
     }
     await waitForEnter();
   }
