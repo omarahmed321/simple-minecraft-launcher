@@ -26,7 +26,7 @@ if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.25.JDK --accep
 
 rem windows terminal lets apps add their own profile so the launcher gets a see through window
 rem without touching the user settings, acrylic adds blur so the text stays readable
-where wt >nul 2>nul && powershell -NoProfile -Command "$f=$env:LOCALAPPDATA+'\Microsoft\Windows Terminal\Fragments\SimpleLauncher'; New-Item -ItemType Directory -Force $f | Out-Null; $p=@{name='Simple Launcher'; commandline='cmd.exe /c \"%~dp0run.bat\"'; startingDirectory='%~dp0.'; icon=$env:LOCALAPPDATA+'\SimpleLauncher\icon.ico'; opacity=85; useAcrylic=$true; colorScheme='One Half Dark'}; [IO.File]::WriteAllText($f+'\simple-launcher.json', (@{profiles=@($p)} | ConvertTo-Json -Depth 3))"
+where wt >nul 2>nul && powershell -NoProfile -Command "$f=$env:LOCALAPPDATA+'\Microsoft\Windows Terminal\Fragments\SimpleLauncher'; New-Item -ItemType Directory -Force $f | Out-Null; $p=@{name='Simple Launcher'; commandline='cmd.exe /c \"%~dp0run.bat\"'; startingDirectory='%~dp0.'; icon=$env:LOCALAPPDATA+'\SimpleLauncher\icon.ico'; tabTitle='Simple Launcher'; suppressApplicationTitle=$true; opacity=70; useAcrylic=$true; colorScheme='One Half Dark'}; [IO.File]::WriteAllText($f+'\simple-launcher.json', (@{profiles=@($p)} | ConvertTo-Json -Depth 3))"
 
 choice /m "Interested in adding desktop shortcut with icon"
 rem copy the icon somewhere fixed so moving the folder dont break it
