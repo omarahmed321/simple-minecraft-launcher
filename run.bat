@@ -16,4 +16,5 @@ if %errorlevel%==9009 if not exist node\node.exe (
   set "PATH=%~dp0node;%PATH%"
   goto run
 )
-pause
+rem exit closes the window right away and an error stays open so it can be read
+if errorlevel 1 pause

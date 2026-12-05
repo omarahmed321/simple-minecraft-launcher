@@ -54,6 +54,8 @@ rem the scheme is one half dark with brighter gray and white so text stays reada
 >>"%profile%" echo     "startingDirectory": "%launcher_json%",
 >>"%profile%" echo     "icon": "%icon_json%",
 >>"%profile%" echo     "colorScheme": "Simple Launcher",
+>>"%profile%" echo     "scrollbarState": "hidden",
+>>"%profile%" echo     "padding": "20",
 >>"%profile%" echo     "opacity": 10,
 >>"%profile%" echo     "useAcrylic": true
 >>"%profile%" echo   }],
@@ -86,10 +88,11 @@ rem the scheme is one half dark with brighter gray and white so text stays reada
 choice /m "Interested in adding desktop shortcut with icon"
 if errorlevel 2 goto open_folder
 
-rem with windows terminal the shortcut opens the see through profile, without it run.bat like before
+rem with windows terminal the shortcut opens the see through profile in focus mode, which hides the
+rem title bar and tabs so only the launcher shows, without windows terminal it opens run.bat like before
 set "target=%launcher%run.bat"
 set "arguments="
-for /f "delims=" %%w in ('where wt 2^>nul') do set "target=%%w" & set "arguments=-p "Simple Launcher""
+for /f "delims=" %%w in ('where wt 2^>nul') do set "target=%%w" & set "arguments=--focus --maximized -p "Simple Launcher""
 
 rem the desktop can be moved (onedrive does that) so windows is asked where it is
 set "desktop="
