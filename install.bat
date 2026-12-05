@@ -44,7 +44,7 @@ set "profile_dir=%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\SimpleLaunc
 set "profile=%profile_dir%\simple-launcher.json"
 mkdir "%profile_dir%" 2>nul
 rem a black background so the see through part is not tinted gray, acrylic blurs what is behind
-rem the scheme is one half dark with brighter gray and white so text stays readable that see through
+rem the colors and padding are kitty's own defaults so windows looks like the launcher on linux
 > "%profile%" echo {
 >>"%profile%" echo   "profiles": [{
 >>"%profile%" echo     "name": "Simple Launcher",
@@ -55,31 +55,31 @@ rem the scheme is one half dark with brighter gray and white so text stays reada
 >>"%profile%" echo     "icon": "%icon_json%",
 >>"%profile%" echo     "colorScheme": "Simple Launcher",
 >>"%profile%" echo     "scrollbarState": "hidden",
->>"%profile%" echo     "padding": "20",
+>>"%profile%" echo     "padding": "25",
 >>"%profile%" echo     "opacity": 10,
 >>"%profile%" echo     "useAcrylic": true
 >>"%profile%" echo   }],
 >>"%profile%" echo   "schemes": [{
 >>"%profile%" echo     "name": "Simple Launcher",
 >>"%profile%" echo     "background": "#000000",
->>"%profile%" echo     "foreground": "#F2F2F2",
->>"%profile%" echo     "cursorColor": "#FFFFFF",
->>"%profile%" echo     "selectionBackground": "#FFFFFF",
+>>"%profile%" echo     "foreground": "#DDDDDD",
+>>"%profile%" echo     "cursorColor": "#CCCCCC",
+>>"%profile%" echo     "selectionBackground": "#FFFACD",
 >>"%profile%" echo     "black": "#000000",
->>"%profile%" echo     "red": "#E06C75",
->>"%profile%" echo     "green": "#98C379",
->>"%profile%" echo     "yellow": "#E5C07B",
->>"%profile%" echo     "blue": "#61AFEF",
->>"%profile%" echo     "purple": "#C678DD",
->>"%profile%" echo     "cyan": "#56B6C2",
->>"%profile%" echo     "white": "#F2F2F2",
->>"%profile%" echo     "brightBlack": "#A8B0BE",
->>"%profile%" echo     "brightRed": "#E06C75",
->>"%profile%" echo     "brightGreen": "#98C379",
->>"%profile%" echo     "brightYellow": "#E5C07B",
->>"%profile%" echo     "brightBlue": "#61AFEF",
->>"%profile%" echo     "brightPurple": "#C678DD",
->>"%profile%" echo     "brightCyan": "#56B6C2",
+>>"%profile%" echo     "red": "#CC0403",
+>>"%profile%" echo     "green": "#19CB00",
+>>"%profile%" echo     "yellow": "#CECB00",
+>>"%profile%" echo     "blue": "#0D73CC",
+>>"%profile%" echo     "purple": "#CB1ED1",
+>>"%profile%" echo     "cyan": "#0DCDCD",
+>>"%profile%" echo     "white": "#DDDDDD",
+>>"%profile%" echo     "brightBlack": "#767676",
+>>"%profile%" echo     "brightRed": "#F2201F",
+>>"%profile%" echo     "brightGreen": "#23FD00",
+>>"%profile%" echo     "brightYellow": "#FFFD00",
+>>"%profile%" echo     "brightBlue": "#1A8FFF",
+>>"%profile%" echo     "brightPurple": "#FD28FF",
+>>"%profile%" echo     "brightCyan": "#14FFFF",
 >>"%profile%" echo     "brightWhite": "#FFFFFF"
 >>"%profile%" echo   }]
 >>"%profile%" echo }
