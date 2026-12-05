@@ -54,7 +54,7 @@ rem the scheme is one half dark with brighter gray and white so text stays reada
 >>"%profile%" echo     "startingDirectory": "%launcher_json%",
 >>"%profile%" echo     "icon": "%icon_json%",
 >>"%profile%" echo     "colorScheme": "Simple Launcher",
->>"%profile%" echo     "opacity": 30,
+>>"%profile%" echo     "opacity": 10,
 >>"%profile%" echo     "useAcrylic": true
 >>"%profile%" echo   }],
 >>"%profile%" echo   "schemes": [{
