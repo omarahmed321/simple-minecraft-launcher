@@ -709,7 +709,6 @@ async function editSettings() {
     ],
   });
   if (p.isCancel(name) || name === "back") return false;
-  
 
   const value = await p.text({
     message: `New value for ${name}`,
@@ -839,7 +838,9 @@ const settings = { ...DEFAULT_SETTINGS, ...savedSettings };
 for (const name of Object.keys(SETTING_RANGES)) {
   const problem = settingProblem(name, settings[name]);
   if (problem) {
-    console.log(`settings.json: ${problem}, using ${DEFAULT_SETTINGS[name]} instead.`);
+    console.log(
+      `settings.json: ${problem}, using ${DEFAULT_SETTINGS[name]} instead.`,
+    );
     settings[name] = DEFAULT_SETTINGS[name];
   }
 }
@@ -890,10 +891,12 @@ const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 
 const manifestPromise = prefetchManifest();
 //------------------------------------- intro  lines with clack
+// read before the intro so the version shows at the top and the update check below uses it too
+const localPackage = await readJson(path.join(BASE_DIR, "package.json"));
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
 console.log();
-p.intro("Simple Launcher");
+p.intro(`Simple Launcher v ${localPackage.version}`);
 
 //------------------------------------- platform
 const platform = os.platform();
@@ -906,12 +909,13 @@ const nativeExtension = PLATFORMS[platform].nativeExtension;
 const minecraftArch = ARCH_MAP[process.arch];
 
 //------------------------------------- update check
-const localPackage = await readJson(path.join(BASE_DIR, "package.json"));
 const latestVersion = await latestVersionPromise;
 
 // numeric so 0.6.10 counts as newer than 0.6.9 and a dev copy ahead of github is never sent back
 const isNewer =
-  latestVersion?.localeCompare(localPackage.version, undefined, { numeric: true }) > 0;
+  latestVersion?.localeCompare(localPackage.version, undefined, {
+    numeric: true,
+  }) > 0;
 if (isNewer) {
   const wantsUpdate = await p.confirm({
     message: `Update available (${localPackage.version} → ${latestVersion}). Update now?`,
