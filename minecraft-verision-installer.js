@@ -1323,9 +1323,14 @@ minecraft.on("close", async (code) => {
     delete verified[`java-${javaPath}`];
     await saveVerified();
 
-    p.log.error(
+      p.log.error(
       `Minecraft crashed (code ${code}). The reason is in ${path.join(gameDir, "logs")}`,
     );
+    // old versions cant open their window on linux without xrandr and the crash log never says it
+    const hasXrandr = spawnSync("sh", ["-c", "command -v xrandr"]).status === 0;
+    if (platform === "linux" && !hasXrandr) {
+      p.log.warn("xrandr is missing and old versions need it. run ./install.sh again to get it.");
+    }
     await waitForEnter();
   }
   restartLauncher();
