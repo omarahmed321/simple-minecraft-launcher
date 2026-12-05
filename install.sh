@@ -78,15 +78,6 @@ node -v >/dev/null || { echo "Node.js is missing or cannot start. Run: $update  
 
 ask "Interested in adding desktop shortcut with icon"
 if [ "$answer" = "y" ]; then
-  mkdir -p ~/.local/share/applications
-  # copy the icon somewhere fixed so moving the folder dont break it
-  mkdir -p ~/.local/share/icons
-  cp assets/icon.png ~/.local/share/icons/simple-minecraft-launcher.png
-  shortcut=~/.local/share/applications/simple-minecraft-launcher.desktop
-  echo "[Desktop Entry]" > "$shortcut"
-  echo "Type=Application" >> "$shortcut"
-  echo "Name=Simple Minecraft Launcher (SL)" >> "$shortcut"
-  echo "Keywords=SL;Minecraft;" >> "$shortcut"
   # each terminal starts a command its own way, so the user picks one or keeps the system default
   terminals=()
   for t in kitty alacritty foot wezterm konsole gnome-terminal; do
@@ -97,29 +88,41 @@ if [ "$answer" = "y" ]; then
     echo "  $((i + 1))) ${terminals[$i]}"
   done
   read -p "> " pick
-  terminal=""
+
   # only a number from the list picks a terminal, anything else keeps the default
+  terminal=""
   case $pick in
     ''|0|*[!0-9]*) ;;
     *) terminal=${terminals[$((pick - 1))]} ;;
   esac
+
+  # the system default needs Terminal=true, a picked terminal is started by the shortcut itself
+  exec_line="\"$PWD/run.sh\""
+  needs_terminal=true
   case $terminal in
-    kitty|foot) terminal_exec="$terminal" ;;
-    alacritty|konsole) terminal_exec="$terminal -e" ;;
-    wezterm) terminal_exec="wezterm start --" ;;
-    gnome-terminal) terminal_exec="gnome-terminal --" ;;
-    *) terminal_exec="" ;;
+    kitty|foot) exec_line="$terminal $exec_line"; needs_terminal=false ;;
+    alacritty|konsole) exec_line="$terminal -e $exec_line"; needs_terminal=false ;;
+    wezterm) exec_line="wezterm start -- $exec_line"; needs_terminal=false ;;
+    gnome-terminal) exec_line="gnome-terminal -- $exec_line"; needs_terminal=false ;;
   esac
-  if [ -n "$terminal_exec" ]; then
-    echo "Exec=$terminal_exec \"$PWD/run.sh\"" >> "$shortcut"
-    echo "Terminal=false" >> "$shortcut"
-  else
-    # default lets the system open its own terminal like before
-    echo "Exec=\"$PWD/run.sh\"" >> "$shortcut"
-    echo "Terminal=true" >> "$shortcut"
-  fi
-  echo "Icon=$HOME/.local/share/icons/simple-minecraft-launcher.png" >> "$shortcut"
-  echo "Categories=Game;" >> "$shortcut"
+
+  # copy the icon somewhere fixed so moving the folder dont break it
+  mkdir -p ~/.local/share/applications ~/.local/share/icons
+  icon=~/.local/share/icons/simple-minecraft-launcher.png
+  cp assets/icon.png "$icon"
+
+  shortcut=~/.local/share/applications/simple-minecraft-launcher.desktop
+  cat > "$shortcut" <<SHORTCUT
+[Desktop Entry]
+Type=Application
+Name=Simple Minecraft Launcher (SL)
+Keywords=SL;Minecraft;
+Exec=$exec_line
+Terminal=$needs_terminal
+Icon=$icon
+Categories=Game;
+SHORTCUT
+
   # a copy in the launcher folder so it is easy to find there too
   cp "$shortcut" ./
   chmod +x simple-minecraft-launcher.desktop

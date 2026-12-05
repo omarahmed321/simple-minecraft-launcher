@@ -24,19 +24,63 @@ if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.21.JRE --accep
 choice /m "Have you already installed java 25 (minecraft 26.x) in the default folder"
 if %errorlevel%==2 winget install -e --id EclipseAdoptium.Temurin.25.JDK --accept-package-agreements --accept-source-agreements
 
+rem copy the icon somewhere fixed so moving the folder dont break it
+set "launcher=%~dp0"
+set "icon=%LOCALAPPDATA%\SimpleLauncher\icon.ico"
+mkdir "%LOCALAPPDATA%\SimpleLauncher" 2>nul
+copy /y "%launcher%assets\icon.ico" "%icon%" >nul
+
 rem windows terminal lets apps add their own profile so the launcher gets a see through window
 rem without touching the user settings, acrylic adds blur so the text stays readable
-where wt >nul 2>nul && powershell -NoProfile -Command "$f=$env:LOCALAPPDATA+'\Microsoft\Windows Terminal\Fragments\SimpleLauncher'; New-Item -ItemType Directory -Force $f | Out-Null; $p=@{name='Simple Launcher'; commandline='cmd.exe /c \"%~dp0run.bat\"'; startingDirectory='%~dp0.'; icon=$env:LOCALAPPDATA+'\SimpleLauncher\icon.ico'; tabTitle='Simple Launcher'; suppressApplicationTitle=$true; opacity=70; useAcrylic=$true; colorScheme='One Half Dark'}; [IO.File]::WriteAllText($f+'\simple-launcher.json', (@{profiles=@($p)} | ConvertTo-Json -Depth 3))"
+where wt >nul 2>nul
+if errorlevel 1 goto shortcut
 
+rem utf-8 so a folder name in arabic or any other language is written right
+chcp 65001 >nul
+rem json needs every \ written twice
+set "launcher_json=%launcher:\=\\%"
+set "icon_json=%icon:\=\\%"
+set "profile_dir=%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\SimpleLauncher"
+set "profile=%profile_dir%\simple-launcher.json"
+mkdir "%profile_dir%" 2>nul
+> "%profile%" echo {
+>>"%profile%" echo   "profiles": [{
+>>"%profile%" echo     "name": "Simple Launcher",
+>>"%profile%" echo     "tabTitle": "Simple Launcher",
+>>"%profile%" echo     "suppressApplicationTitle": true,
+>>"%profile%" echo     "commandline": "cmd.exe /c \"%launcher_json%run.bat\"",
+>>"%profile%" echo     "startingDirectory": "%launcher_json%",
+>>"%profile%" echo     "icon": "%icon_json%",
+>>"%profile%" echo     "opacity": 70,
+>>"%profile%" echo     "useAcrylic": true,
+>>"%profile%" echo     "colorScheme": "One Half Dark"
+>>"%profile%" echo   }]
+>>"%profile%" echo }
+
+:shortcut
 choice /m "Interested in adding desktop shortcut with icon"
-rem copy the icon somewhere fixed so moving the folder dont break it
-rem a copy of the shortcut also goes in the launcher folder so it is easy to find there
+if errorlevel 2 goto open_folder
+
 rem with windows terminal the shortcut opens the see through profile, without it run.bat like before
-if %errorlevel%==1 (
-  mkdir "%LOCALAPPDATA%\SimpleLauncher" 2>nul
-  copy /y "%~dp0assets\icon.ico" "%LOCALAPPDATA%\SimpleLauncher\icon.ico" >nul
-  powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); if (-not (Test-Path $d)) { $d=[Environment]::GetFolderPath('Programs'); Write-Host 'Desktop folder not found the shortcut was added to the start menu instead.' }; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Simple Minecraft Launcher (SL).lnk'); $wt=(Get-Command wt -ErrorAction SilentlyContinue).Source; if ($wt) { $s.TargetPath=$wt; $s.Arguments='-p \"Simple Launcher\"' } else { $s.TargetPath='%~dp0run.bat' }; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%LOCALAPPDATA%\SimpleLauncher\icon.ico'; $s.Save(); Copy-Item $s.FullName '%~dp0.'"
+set "target=%launcher%run.bat"
+set "arguments="
+for /f "delims=" %%w in ('where wt 2^>nul') do set "target=%%w" & set "arguments=-p "Simple Launcher""
+
+rem the desktop can be moved (onedrive does that) so windows is asked where it is
+set "desktop="
+for /f "delims=" %%d in ('powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"') do set "desktop=%%d"
+if not exist "%desktop%" (
+  echo Desktop folder not found the shortcut was added to the start menu instead.
+  set "desktop=%APPDATA%\Microsoft\Windows\Start Menu\Programs"
 )
 
-explorer.exe "%~dp0."
-explorer.exe "%~dp0run.bat"
+rem only powershell can make a .lnk file, it reads the values above from the environment
+set "shortcut=%desktop%\Simple Minecraft Launcher (SL).lnk"
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:shortcut); $s.TargetPath = $env:target; $s.Arguments = $env:arguments; $s.WorkingDirectory = $env:launcher; $s.IconLocation = $env:icon; $s.Save()"
+
+rem a copy in the launcher folder so it is easy to find there too
+copy /y "%shortcut%" "%launcher%" >nul
+
+:open_folder
+explorer.exe "%launcher%."
+explorer.exe "%launcher%run.bat"
