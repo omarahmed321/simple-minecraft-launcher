@@ -87,9 +87,38 @@ if [ "$answer" = "y" ]; then
   echo "Type=Application" >> "$shortcut"
   echo "Name=Simple Minecraft Launcher (SL)" >> "$shortcut"
   echo "Keywords=SL;Minecraft;" >> "$shortcut"
-  echo "Exec=\"$PWD/run.sh\"" >> "$shortcut"
+  # each terminal starts a command its own way, so the user picks one or keeps the system default
+  terminals=()
+  for t in kitty alacritty foot wezterm konsole gnome-terminal; do
+    command -v $t >/dev/null && terminals+=($t)
+  done
+  echo "Which terminal should the launcher open in? Press Enter for the system default"
+  for i in "${!terminals[@]}"; do
+    echo "  $((i + 1))) ${terminals[$i]}"
+  done
+  read -p "> " pick
+  terminal=""
+  # only a number from the list picks a terminal, anything else keeps the default
+  case $pick in
+    ''|0|*[!0-9]*) ;;
+    *) terminal=${terminals[$((pick - 1))]} ;;
+  esac
+  case $terminal in
+    kitty|foot) terminal_exec="$terminal" ;;
+    alacritty|konsole) terminal_exec="$terminal -e" ;;
+    wezterm) terminal_exec="wezterm start --" ;;
+    gnome-terminal) terminal_exec="gnome-terminal --" ;;
+    *) terminal_exec="" ;;
+  esac
+  if [ -n "$terminal_exec" ]; then
+    echo "Exec=$terminal_exec \"$PWD/run.sh\"" >> "$shortcut"
+    echo "Terminal=false" >> "$shortcut"
+  else
+    # default lets the system open its own terminal like before
+    echo "Exec=\"$PWD/run.sh\"" >> "$shortcut"
+    echo "Terminal=true" >> "$shortcut"
+  fi
   echo "Icon=$HOME/.local/share/icons/simple-minecraft-launcher.png" >> "$shortcut"
-  echo "Terminal=true" >> "$shortcut"
   echo "Categories=Game;" >> "$shortcut"
   # a copy in the launcher folder so it is easy to find there too
   cp "$shortcut" ./
