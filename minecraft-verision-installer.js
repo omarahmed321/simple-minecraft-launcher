@@ -121,8 +121,20 @@ const INSTANCES_DIR = path.join(MINECRAFT_DIR, "instances");
 const ASSETS_DIR = path.join(MINECRAFT_DIR, "assets");
 const DOWNLOAD_TRIES = 3;
 const RETRY_WAIT_MS = 1000;
-const MAX_MARGIN_LEFT = 40;
-const MAX_MARGIN_TOP = 20;
+// [min, max] for every number setting so the menu and a hand edited settings.json follow the same rules
+// limits need 1 or nothing downloads and clack never shows a list shorter than 5
+const SETTING_RANGES = {
+  AUTO_UPDATE: [0, 1],
+  LIBRARY_FILES_DOWNLOAD_LIMIT: [1, 64],
+  ASSET_DOWNLOAD_LIMIT: [1, 64],
+  INTRO_ANIMATION_TIME: [0, 5000],
+  OUTRO_ANIMATION_TIME: [0, 5000],
+  BAR_SIZE: [5, 60],
+  BAR_RENDERING_DELAY: [16, 500],
+  MARGIN_LEFT: [0, 40],
+  MARGIN_TOP: [0, 20],
+  VERSIONS_SHOWN_LIMIT: [5, 50],
+};
 // authlib in these versions turns off multiplayer for offline accounts
 const FAKE_AUTH_VERSIONS = ["1.16.4", "1.16.5"];
 const BACK_OPTION = { value: "back", label: "[back]" };
@@ -206,12 +218,12 @@ async function saveVerified(forget = []) {
 // ============================================================================
 // printing
 // ============================================================================
-function validMargin(name, value, max) {
-  if (Number.isInteger(value) && value >= 0 && value <= max) return value;
-  console.log(
-    `settings.json: ${name} must be a whole number from 0 to ${max}, using ${DEFAULT_SETTINGS[name]} instead.`,
-  );
-  return DEFAULT_SETTINGS[name];
+// returns what is wrong with the value or nothing when it is fine
+function settingProblem(name, value) {
+  const [min, max] = SETTING_RANGES[name];
+  if (!Number.isInteger(value) || value < min || value > max) {
+    return `${name} must be a whole number from ${min} to ${max}`;
+  }
 }
 
 // a new line or clack jumping back to the line start
@@ -697,11 +709,7 @@ async function editSettings() {
     ],
   });
   if (p.isCancel(name) || name === "back") return false;
-  // download limits need at least 1 or nothing would download
-  let min = 0;
-  if (name.endsWith("_LIMIT")) min = 1;
-  // clack never shows a list shorter than 5 rows
-  if (name === "VERSIONS_SHOWN_LIMIT") min = 5;
+  
 
   const value = await p.text({
     message: `New value for ${name}`,
@@ -711,11 +719,9 @@ async function editSettings() {
         if (!text?.trim()) return "write a java path or just java";
         return;
       }
-      const number = Number(text);
-      if (!Number.isInteger(number) || number < min) {
-        return `must be a whole number from ${min} and up`;
-      }
-      if (name === "AUTO_UPDATE" && number > 1) return "1 is on and 0 is off";
+      // Number("") is 0 so an empty box has to be caught before the range
+      if (!text?.trim()) return "write a number";
+      return settingProblem(name, Number(text));
     },
   });
   if (p.isCancel(value)) return true;
@@ -828,6 +834,18 @@ try {
 }
 
 // saved values win and anything missing from the file uses its default
+const settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+// a hand edited settings.json can hold anything so a bad value goes back to its default
+for (const name of Object.keys(SETTING_RANGES)) {
+  const problem = settingProblem(name, settings[name]);
+  if (problem) {
+    console.log(`settings.json: ${problem}, using ${DEFAULT_SETTINGS[name]} instead.`);
+    settings[name] = DEFAULT_SETTINGS[name];
+  }
+}
+if (typeof settings.JAVA_PATH !== "string" || !settings.JAVA_PATH.trim()) {
+  settings.JAVA_PATH = DEFAULT_SETTINGS.JAVA_PATH;
+}
 const {
   JAVA_PATH,
   AUTO_UPDATE,
@@ -840,7 +858,7 @@ const {
   MARGIN_LEFT,
   MARGIN_TOP,
   VERSIONS_SHOWN_LIMIT,
-} = { ...DEFAULT_SETTINGS, ...savedSettings };
+} = settings;
 
 //------------------------------------- verified.json
 // files that already passed sha1 with their size and time so they are not hashed again
@@ -857,18 +875,14 @@ if (existsSync(VERIFIED_PATH)) {
 await mkdir(MODPACKS_DIR, { recursive: true });
 
 //------------------------------------- margin
-const margin = " ".repeat(
-  validMargin("MARGIN_LEFT", MARGIN_LEFT, MAX_MARGIN_LEFT),
-);
+const margin = " ".repeat(MARGIN_LEFT);
 // the real write is kept so printWithMargin can still print after adding the margin
 const printOnScreen = process.stdout.write.bind(process.stdout);
 process.stdout.write = printWithMargin;
 
 // a fresh screen after settings back or a game instead of piling up under the old one
 if (isRestart) console.clear();
-process.stdout.write(
-  "\n".repeat(validMargin("MARGIN_TOP", MARGIN_TOP, MAX_MARGIN_TOP)),
-);
+process.stdout.write("\n".repeat(MARGIN_TOP));
 
 // starts asking github now so it runs while the intro plays
 const skipUpdateCheck = isRestart || AUTO_UPDATE === 0;
