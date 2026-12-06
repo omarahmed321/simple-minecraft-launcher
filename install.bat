@@ -88,11 +88,27 @@ rem the colors and padding are kitty's own defaults so windows looks like the la
 choice /m "Interested in adding desktop shortcut with icon"
 if errorlevel 2 goto open_folder
 
-rem with windows terminal the shortcut opens the see through profile in focus mode, which hides the
-rem title bar and tabs so only the launcher shows, without windows terminal it opens run.bat like before
+rem the user picks how the window looks, without windows terminal the shortcut opens run.bat like before
 set "target=%launcher%run.bat"
 set "arguments="
-for /f "delims=" %%w in ('where wt 2^>nul') do set "target=%%w" & set "arguments=--focus --maximized -p "Simple Launcher""
+set "window_options="
+rem 1 is a normal window and 3 is maximized, only the old black window reads it
+set "window_style=1"
+set "has_wt=no"
+for /f "delims=" %%w in ('where wt 2^>nul') do set "target=%%w" & set "has_wt=yes"
+
+rem focus mode hides the title bar and tabs so only the launcher shows, but the mouse cant drag it
+if "%has_wt%"=="no" goto ask_maximized
+choice /m "Hide the title bar on top (the window can still be moved with Win + arrow keys)"
+if not errorlevel 2 set "window_options=--focus "
+
+:ask_maximized
+choice /m "Open the launcher maximized"
+if not errorlevel 2 (
+  set "window_options=%window_options%--maximized "
+  set "window_style=3"
+)
+if "%has_wt%"=="yes" set "arguments=%window_options%-p "Simple Launcher""
 
 rem the desktop can be moved (onedrive does that) so windows is asked where it is
 set "desktop="
@@ -104,7 +120,7 @@ if not exist "%desktop%" (
 
 rem only powershell can make a .lnk file, it reads the values above from the environment
 set "shortcut=%desktop%\Simple Minecraft Launcher (SL).lnk"
-powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:shortcut); $s.TargetPath = $env:target; $s.Arguments = $env:arguments; $s.WorkingDirectory = $env:launcher; $s.IconLocation = $env:icon; $s.Save()"
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:shortcut); $s.TargetPath = $env:target; $s.Arguments = $env:arguments; $s.WorkingDirectory = $env:launcher; $s.WindowStyle = $env:window_style; $s.IconLocation = $env:icon; $s.Save()"
 
 rem a copy in the launcher folder so it is easy to find there too
 copy /y "%shortcut%" "%launcher%" >nul
