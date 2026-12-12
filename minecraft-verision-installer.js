@@ -57,13 +57,38 @@ const PROFILE_COLORS = {
   brightWhite: "#FFFFFF",
 };
 
+// double clicking the exe always flashes a cmd window first because windows opens one for every
+// console program before any code runs, these shortcuts open windows terminal with the profile
+// directly so the flash only happens the very first time the exe is opened
+function createShortcuts(wtPath) {
+  const script = `
+    $shell = New-Object -ComObject WScript.Shell
+    $folders = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))
+    foreach ($folder in $folders) {
+      $link = $shell.CreateShortcut((Join-Path $folder 'Simple Launcher.lnk'))
+      $link.TargetPath = $env:SL_WT
+      $link.Arguments = '-p "Simple Launcher"'
+      $link.IconLocation = $env:SL_EXE + ',0'
+      $link.WorkingDirectory = Split-Path $env:SL_EXE
+      $link.Save()
+    }`;
+  // the paths go in as env vars so spaces or arabic letters in them cant break the script
+  spawnSync("powershell", ["-NoProfile", "-Command", script], {
+    stdio: "ignore",
+    env: { ...process.env, SL_WT: wtPath, SL_EXE: process.execPath },
+  });
+}
+
 async function openInTerminalProfile() {
   // a restarted launcher or one already in the profile must not open another window
   const alreadyInside =
     process.argv.includes(IN_PROFILE_FLAG) || process.env.LAUNCHER_CHILD;
   if (!isExe || process.platform !== "win32" || alreadyInside) return;
+  const findWt = spawnSync("where", ["wt"], { encoding: "utf8" });
   // without windows terminal the exe just stays in the window it got
-  if (spawnSync("where", ["wt"], { stdio: "ignore" }).status !== 0) return;
+  if (findWt.status !== 0) return;
+  // where can print more than one path so the first one is used
+  const wtPath = findWt.stdout.split(/\r?\n/)[0];
 
   const fragment = {
     profiles: [
@@ -98,6 +123,16 @@ async function openInTerminalProfile() {
       path.join(fragmentFolder, "simple-launcher.json"),
       JSON.stringify(fragment, null, 2),
     );
+    // made only once so a shortcut the user deleted from the desktop does not come back every time
+    const startMenuShortcut = path.join(
+      process.env.APPDATA,
+      "Microsoft",
+      "Windows",
+      "Start Menu",
+      "Programs",
+      "Simple Launcher.lnk",
+    );
+    if (!existsSync(startMenuShortcut)) createShortcuts(wtPath);
     // the exe path is given too so it still opens if terminal has not loaded the new profile yet
     spawn(
       "wt",
