@@ -1,0 +1,99 @@
+# builds the windows exe and the linux file and puts them in a github release
+# every time the version in package.json changes on main, so the exe update finds them
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  # a button on the actions page to run it by hand
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      exists: ${{ steps.version.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # package.json can change without a new version, then there is nothing to release
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    # bun only puts the icon and the task manager name in the exe when it builds on windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # the smallest exe of every version tried
+          bun-version: 1.4.2
+      - run: bun install
+      - shell: bash
+        run: |
+          # the windows version field only takes numbers so 0.7.4-alpha is written as 0.7.4.0
+          number="${{ needs.check.outputs.version }}"
+          number="${number%%-*}.0"
+          bun build --compile --minify --target=bun-windows-x64 \
+            --windows-icon=assets/icon.ico \
+            --windows-title="Simple Launcher" \
+            --windows-description="Simple Launcher" \
+            --windows-publisher="Omar Ahmed" \
+            --windows-version="$number" \
+            minecraft-verision-installer.js --outfile dist/simple-launcher.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/simple-launcher.exe
+
+  linux:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install
+      - run: |
+          bun build --compile --minify --target=bun-linux-x64 \
+            minecraft-verision-installer.js --outfile dist/simple-launcher-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/simple-launcher-linux
+
+  release:
+    needs: [check, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the tag is v + the version because updateExe downloads from releases/download/v<version>
+          gh release create "v${{ needs.check.outputs.version }}" \
+            dist/simple-launcher.exe dist/simple-launcher-linux \
+            --title "v${{ needs.check.outputs.version }}" \
+            --generate-notes

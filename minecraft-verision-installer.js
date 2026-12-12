@@ -5,7 +5,10 @@ import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, createReadStream } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { format } from "node:util";
 import * as p from "@clack/prompts";
+// imported instead of read from disk so the exe carries its own version inside it
+import localPackage from "./package.json" with { type: "json" };
 import {
   writeFile,
   mkdir,
@@ -18,10 +21,100 @@ import {
   rename,
 } from "node:fs/promises";
 
+// node and bun run the js file by name, anything else running this code is the compiled exe
+const runtimeName = path.basename(process.execPath).toLowerCase();
+const isExe = !["node", "node.exe", "bun", "bun.exe"].includes(runtimeName);
+
+// ============================================================================
+// windows terminal profile
+// ============================================================================
+// the exe opens in a plain black window when it is double clicked, so it writes the same
+// see through profile install.bat writes for run.bat and opens itself again inside it
+const PROFILE_NAME = "Simple Launcher";
+// added to the command inside the profile so the copy there knows it is already inside
+const IN_PROFILE_FLAG = "--in-profile";
+// kitty's default colors so windows looks like the launcher on linux
+const PROFILE_COLORS = {
+  background: "#000000",
+  foreground: "#DDDDDD",
+  cursorColor: "#CCCCCC",
+  selectionBackground: "#FFFACD",
+  black: "#000000",
+  red: "#CC0403",
+  green: "#19CB00",
+  yellow: "#CECB00",
+  blue: "#0D73CC",
+  purple: "#CB1ED1",
+  cyan: "#0DCDCD",
+  white: "#DDDDDD",
+  brightBlack: "#767676",
+  brightRed: "#F2201F",
+  brightGreen: "#23FD00",
+  brightYellow: "#FFFD00",
+  brightBlue: "#1A8FFF",
+  brightPurple: "#FD28FF",
+  brightCyan: "#14FFFF",
+  brightWhite: "#FFFFFF",
+};
+
+async function openInTerminalProfile() {
+  // a restarted launcher or one already in the profile must not open another window
+  const alreadyInside =
+    process.argv.includes(IN_PROFILE_FLAG) || process.env.LAUNCHER_CHILD;
+  if (!isExe || process.platform !== "win32" || alreadyInside) return;
+  // without windows terminal the exe just stays in the window it got
+  if (spawnSync("where", ["wt"], { stdio: "ignore" }).status !== 0) return;
+
+  const fragment = {
+    profiles: [
+      {
+        name: PROFILE_NAME,
+        tabTitle: PROFILE_NAME,
+        suppressApplicationTitle: true,
+        commandline: `"${process.execPath}" ${IN_PROFILE_FLAG}`,
+        startingDirectory: path.dirname(process.execPath),
+        // windows terminal reads the icon straight out of the exe
+        icon: process.execPath,
+        colorScheme: PROFILE_NAME,
+        scrollbarState: "hidden",
+        padding: "25",
+        opacity: 10,
+        useAcrylic: true,
+      },
+    ],
+    schemes: [{ name: PROFILE_NAME, ...PROFILE_COLORS }],
+  };
+  // windows terminal loads every json in its fragments folder as extra profiles
+  const fragmentFolder = path.join(
+    process.env.LOCALAPPDATA,
+    "Microsoft",
+    "Windows Terminal",
+    "Fragments",
+    "SimpleLauncher",
+  );
+  try {
+    await mkdir(fragmentFolder, { recursive: true });
+    await writeFile(
+      path.join(fragmentFolder, "simple-launcher.json"),
+      JSON.stringify(fragment, null, 2),
+    );
+    // the exe path is given too so it still opens if terminal has not loaded the new profile yet
+    spawn(
+      "wt",
+      ["-w", "new", "-p", PROFILE_NAME, process.execPath, IN_PROFILE_FLAG],
+      { detached: true, stdio: "ignore" },
+    ).unref();
+    process.exit(0);
+  } catch {
+    // no write access or wt failed so the launcher runs in this window like before
+  }
+}
+await openInTerminalProfile();
+
 // ============================================================================
 // restart manager
 // ============================================================================
-process.title = "simple-launcher";
+process.title = "Simple Launcher";
 
 // the child closes with this to ask the parent for a fresh child
 const RESTART_EXIT_CODE = 2;
@@ -74,7 +167,9 @@ const LOGO = [
 const PURPLE = "\x1b[38;2;166;120;240m";
 const RESET_COLOR = "\x1b[39m";
 
-const BASE_DIR = import.meta.dirname;
+// inside a compiled exe import.meta.dirname is a folder that only exists inside the exe
+// so the files go next to the exe, when node or bun runs the js file they stay next to it
+const BASE_DIR = isExe ? path.dirname(process.execPath) : import.meta.dirname;
 // windows drops spaces at the end of folder names so java cant find its own files like in Desktop\ \games
 const hasBadFolder = BASE_DIR.split(path.sep).some(
   (part) => part !== part.trimEnd(),
@@ -105,6 +200,14 @@ const UPDATE_PACKAGE_URL =
   "https://raw.githubusercontent.com/omarahmed321/simple-minecraft-launcher/main/package.json";
 const UPDATE_ZIP_URL =
   "https://github.com/omarahmed321/simple-minecraft-launcher/archive/refs/heads/main.zip";
+// every release has its exe files uploaded under the tag v + the version in package.json
+const RELEASE_DOWNLOAD_URL =
+  "https://github.com/omarahmed321/simple-minecraft-launcher/releases/download";
+// the file name of the exe in the release for each system
+const EXE_FILE_NAMES = {
+  win32: "simple-launcher.exe",
+  linux: "simple-launcher-linux",
+};
 
 // the name mojang uses for each system and cpu in the java runtime list
 const JAVA_RUNTIME_PLATFORMS = {
@@ -814,6 +917,23 @@ async function updateLauncher() {
   }
 }
 
+// the exe cant swap its own code like the js copy so the whole new exe is downloaded,
+// windows lets a running exe be renamed but not deleted so the old one moves aside
+// to .old and the new one takes its name, the .old is deleted on the next start
+async function updateExe(version) {
+  const exePath = process.execPath;
+  const newPath = `${exePath}.new`;
+  const oldPath = `${exePath}.old`;
+  const url = `${RELEASE_DOWNLOAD_URL}/v${version}/${EXE_FILE_NAMES[process.platform]}`;
+  const response = await checkDownloading(url);
+  await writeFile(newPath, Buffer.from(await response.arrayBuffer()));
+  await rm(oldPath, { force: true });
+  await rename(exePath, oldPath);
+  await rename(newPath, exePath);
+  // linux only runs files marked as programs
+  if (process.platform !== "win32") await chmod(exePath, 0o755);
+}
+
 // ============================================================================
 // start
 // ============================================================================
@@ -874,15 +994,23 @@ if (existsSync(VERIFIED_PATH)) {
 }
 // make the modpacks folder so people see where to put them
 await mkdir(MODPACKS_DIR, { recursive: true });
+// the exe left from the last update is deleted here, on windows the old one can still be
+// running as the restart manager so the delete fails and the next start tries again
+if (isExe) await rm(`${process.execPath}.old`, { force: true }).catch(() => {});
 
 //------------------------------------- margin
 const margin = " ".repeat(MARGIN_LEFT);
 // the real write is kept so printWithMargin can still print after adding the margin
 const printOnScreen = process.stdout.write.bind(process.stdout);
 process.stdout.write = printWithMargin;
+// bun's console.log writes to the screen on its own and skips the replaced write above
+// so the logo and the rainbow text lost their margin in the exe -> send it through write too
+console.log = (...parts) => process.stdout.write(format(...parts) + "\n");
 
 // a fresh screen after settings back or a game instead of piling up under the old one
 if (isRestart) console.clear();
+// the terminal shows the exe path or the command as the window title unless it is told a name
+process.stdout.write("\x1b]0;Simple Launcher\x07");
 process.stdout.write("\n".repeat(MARGIN_TOP));
 
 // starts asking github now so it runs while the intro plays
@@ -892,7 +1020,6 @@ const latestVersionPromise = skipUpdateCheck ? null : getLatestVersion();
 const manifestPromise = prefetchManifest();
 //------------------------------------- intro  lines with clack
 // read before the intro so the version shows at the top and the update check below uses it too
-const localPackage = await readJson(path.join(BASE_DIR, "package.json"));
 console.log(PURPLE + LOGO.join("\n") + RESET_COLOR);
 await showAnimatedText("made by Omar", isRestart ? 0 : INTRO_ANIMATION_TIME);
 console.log();
@@ -922,19 +1049,23 @@ if (isNewer) {
   });
   exitIfCancelled(wantsUpdate);
   if (wantsUpdate) {
-    try {
-      await updateLauncher();
+       try {
+      if (isExe) {
+        p.log.step("Downloading the new launcher");
+        await updateExe(latestVersion);
+      } else {
+        await updateLauncher();
 
-      // a new version can need new packages
-      p.log.step("Installing new packages");
-      const install = spawnSync("npm", ["install"], {
-        cwd: BASE_DIR,
-        stdio: "ignore",
-        // windows npm is npm.cmd so it only runs through a shell
-        shell: true,
-      });
-      if (install.status !== 0) throw new Error("npm install failed");
-
+        // a new version can need new packages
+        p.log.step("Installing new packages");
+        const install = spawnSync("npm", ["install"], {
+          cwd: BASE_DIR,
+          stdio: "ignore",
+          // windows npm is npm.cmd so it only runs through a shell
+          shell: true,
+        });
+        if (install.status !== 0) throw new Error("npm install failed");
+      }
       // start the updated launcher in this same window and close this old one when it closes
       p.outro(`Updated to ${latestVersion}, starting the new version`);
       const newLauncher = spawnSync(process.execPath, process.argv.slice(1), {
