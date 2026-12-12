@@ -53,7 +53,8 @@ jobs:
           git init -q .
           git fetch -q --depth 1 "https://github.com/$GH_REPO" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
-      - run: npm ci
+      # package-lock.json is not in the repo so a plain install reads package.json
+      - run: npm install --no-audit --no-fund
       - name: build
         run: |
           # the windows version field only takes numbers so 0.7.4-alpha is written as 0.7.4.0
@@ -77,7 +78,8 @@ jobs:
           git init -q .
           git fetch -q --depth 1 "https://github.com/$GH_REPO" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
-      - run: npm ci
+      # package-lock.json is not in the repo so a plain install reads package.json
+      - run: npm install --no-audit --no-fund
       - name: build
         run: |
           npx -y bun@1.4.2 build --compile --minify --target=bun-linux-x64 \
