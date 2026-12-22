@@ -796,7 +796,8 @@ async function downloadModpack() {
       ...versions.map((version) => ({
         value: version.files.find((file) => file.primary) ?? version.files[0],
         label: version.name,
-        hint: `${version.game_versions.join(" ")} ${version.loaders.join(" ")}`,
+                // the newest one is often an alpha so the user should see that before picking it
+        hint: `${version.version_type} ${version.game_versions.join(" ")} ${version.loaders.join(" ")}`,
       })),
     ],
   });
