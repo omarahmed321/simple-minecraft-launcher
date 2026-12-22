@@ -181,6 +181,8 @@ const DEFAULT_SETTINGS = {
   JAVA_PATH: "java",
   AUTO_UPDATE: 1,
   LIBRARY_FILES_DOWNLOAD_LIMIT: 8,
+  // heavy packs have hundreds of small mods where most of the time is waiting for the server
+  MOD_DOWNLOAD_LIMIT: 16,
   ASSET_DOWNLOAD_LIMIT: 16,
   INTRO_ANIMATION_TIME: 1000,
   OUTRO_ANIMATION_TIME: 1000,
@@ -268,6 +270,7 @@ const RETRY_WAIT_MS = 1000;
 const SETTING_RANGES = {
   AUTO_UPDATE: [0, 1],
   LIBRARY_FILES_DOWNLOAD_LIMIT: [1, 64],
+  MOD_DOWNLOAD_LIMIT: [1, 64],
   ASSET_DOWNLOAD_LIMIT: [1, 64],
   INTRO_ANIMATION_TIME: [0, 5000],
   OUTRO_ANIMATION_TIME: [0, 5000],
@@ -569,7 +572,7 @@ async function unpackMrpack(fileName) {
         file.hashes.sha1,
       ),
     mods,
-    LIBRARY_FILES_DOWNLOAD_LIMIT,
+    MOD_DOWNLOAD_LIMIT,
     "Mods",
   );
   // overrides has files every copy of the pack gets (like mod configs) and client overrides
@@ -1179,6 +1182,7 @@ const {
   JAVA_PATH,
   AUTO_UPDATE,
   LIBRARY_FILES_DOWNLOAD_LIMIT,
+  MOD_DOWNLOAD_LIMIT,
   ASSET_DOWNLOAD_LIMIT,
   INTRO_ANIMATION_TIME,
   OUTRO_ANIMATION_TIME,
