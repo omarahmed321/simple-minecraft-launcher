@@ -37,7 +37,7 @@ The setup script installs **Node.js** if it is missing, asks which of **Java 8, 
 ◇  Choose a profile             (or [+] create a new profile, [x] remove profile)
 ◇  What do you wanna do ?
    run an installed version     versions already in .minecraft, Fabric / Forge / NeoForge included
-   run a modpack                a ready modpack folder (see Modpacks)
+   run a modpack                download or run a modpack (see Modpacks)
    install new version          any official version or snapshot
    repair an installed version  checks every file again and fixes broken ones
    delete a version or modpack  removes the ones you do not need anymore
@@ -57,11 +57,18 @@ The setup script installs **Node.js** if it is missing, asks which of **Java 8, 
 
 ## Modpacks
 
-1. Get a ready modpack folder, for example from the CurseForge app (right-click the modpack → **Open Folder**).
-2. Copy the whole folder into **`.minecraft/modpacks/`**.
-3. Choose **run a modpack** and pick it.
+**From Modrinth, inside the launcher:**
 
-If the folder has a CurseForge `manifest.json`, the launcher reads the Minecraft and mod loader version from it and starts it right away. If that loader version is not installed, it tells you exactly which one to install (see Mod loaders). Without `manifest.json` it asks you to pick a version. The game runs inside the modpack folder, so its mods, configs, resource packs, and worlds stay there.
+1. Choose **run a modpack**, then **[+] download a modpack**.
+2. Write a Minecraft version (or leave it empty for any) and search by name.
+3. Pick the modpack and its version. All its mods are downloaded for you.
+
+**Other ways**, both go in **`.minecraft/modpacks/`** and then show up in **run a modpack**:
+
+- A `.mrpack` file from [modrinth.com](https://modrinth.com/modpacks). It is opened into a folder the next time you open the list.
+- The folder of an installed CurseForge modpack (in the CurseForge app, right-click the modpack → **Open Folder**). The zip from the CurseForge website does not work, it has no mods inside.
+
+The launcher reads which Minecraft and mod loader version the modpack needs and starts it right away. If something is missing, it lists what to install with the link and the folder to use. A folder that does not say what it needs asks you to pick a version. The game runs inside the modpack folder, so its mods, configs, resource packs, and worlds stay there.
 
 Big modpacks need a lot of memory: use a profile with **8 GB or more**.
 
@@ -92,6 +99,7 @@ Choose **Settings** in the menu, or edit `settings.json` next to the launcher.
 | `JAVA_PATH` | `java` | Java used when the exact version is not found |
 | `AUTO_UPDATE` | `1` | Check for a new launcher version at startup, `0` turns it off |
 | `LIBRARY_FILES_DOWNLOAD_LIMIT` | `8` | Library files downloaded at the same time |
+| `MOD_DOWNLOAD_LIMIT` | `16` | Modpack mods downloaded at the same time |
 | `ASSET_DOWNLOAD_LIMIT` | `16` | Asset files downloaded at the same time |
 | `INTRO_ANIMATION_TIME` | `1000` | Intro rainbow in ms, `0` turns it off |
 | `OUTRO_ANIMATION_TIME` | `1000` | "Yo Have Fun" rainbow in ms, `0` turns it off |
@@ -114,7 +122,7 @@ simple-minecraft-launcher/
 └── .minecraft/
     ├── versions/      game versions
     ├── instances/     worlds, mods, and settings for each version
-    ├── modpacks/      ready modpack folders
+    ├── modpacks/      modpack folders and .mrpack files
     ├── runtime/       Java downloaded by the launcher
     ├── libraries/ assets/   shared game files
     └── verified.json  files already checked, so later starts are fast
