@@ -231,6 +231,10 @@ const MANIFEST_URL =
 const ASSETS_URL = "https://resources.download.minecraft.net";
 const JAVA_RUNTIME_URL =
   "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+
+const MODRINTH_API_URL = "https://api.modrinth.com/v2";
+// modrinth blocks requests that do not say which program sent them
+const USER_AGENT = `omarahmed321/simple-minecraft-launcher/${localPackage.version}`;
 const UPDATE_PACKAGE_URL =
   "https://raw.githubusercontent.com/omarahmed321/simple-minecraft-launcher/main/package.json";
 const UPDATE_ZIP_URL =
@@ -312,6 +316,13 @@ async function backToMenu(message) {
   p.cancel(message);
   await waitForEnter();
   restartLauncher();
+}
+
+// for problems the user has to fix, every step says exactly what to do
+async function showSteps(title, steps) {
+  const lines = steps.map((step, i) => `${i + 1}. ${step}`);
+  p.log.warn([title, ...lines].join("\n"));
+  await backToMenu("Do these steps then try again.");
 }
 
 // ctrl+c at any question closes the launcher
@@ -432,7 +443,9 @@ async function limiter(worker, items, limit, title) {
 async function checkDownloading(url) {
   for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT },
+      });
       if (response.ok) return response;
     } catch {
       // no internet or the server did not answer so it tries again
@@ -530,13 +543,54 @@ async function getInstalledVersions() {
   );
 }
 
-// only folders count since a zip or any file is not a ready modpack
 async function getModpacks() {
   const entries = await readdir(MODPACKS_DIR, { withFileTypes: true });
   return entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 }
+
+// a .mrpack from modrinth.com only lists its mods with links, so it is opened into a normal
+// modpack folder and every mod is downloaded into it once, then it runs like any other pack
+async function unpackMrpack(fileName) {
+  const packDir = path.join(MODPACKS_DIR, fileName.replace(/\.mrpack$/, ""));
+  const zip = new AdmZip(path.join(MODPACKS_DIR, fileName));
+  const index = JSON.parse(zip.readAsText("modrinth.index.json"));
+  const mods = index.files.filter(
+    // server only files would just sit in a player's folder, and a path with .. could
+    // write outside the pack folder
+    (file) => file.env?.client !== "unsupported" && !file.path.includes(".."),
+  );
+  await limiter(
+    (file) =>
+      downloadFile(
+        file.downloads[0],
+        path.join(packDir, file.path),
+        file.hashes.sha1,
+      ),
+    mods,
+    LIBRARY_FILES_DOWNLOAD_LIMIT,
+    "Mods",
+  );
+  // overrides has files every copy of the pack gets (like mod configs) and client overrides
+  // has player only files (like options.txt) both are copied into the pack folder as they are
+  for (const entry of zip.getEntries()) {
+    const [top, ...rest] = entry.entryName.split("/");
+    if (entry.isDirectory) continue;
+    if (top !== "overrides" && top !== "client-overrides") continue;
+    // same as the mods a path with .. could write outside the pack folder
+    if (entry.entryName.includes("..")) continue;
+    const targetFolder = path.join(packDir, path.dirname(rest.join("/")));
+    // false skips the zip folders and true writes over an old file
+    zip.extractEntryTo(entry, targetFolder, false, true);
+  }
+  // kept so the pack knows its minecraft and loader versions like manifest.json in curseforge packs
+  await writeJson(path.join(packDir, "modrinth.index.json"), index);
+  // the folder is the pack now so the file goes and is not opened again next time
+  await rm(path.join(MODPACKS_DIR, fileName));
+}
+
+// starts early so the list is ready when install is picked and null means no internet
 // starts early so the list is ready when install is picked and null means no internet
 async function prefetchManifest() {
   try {
@@ -634,6 +688,125 @@ function getPackVersionId(minecraftVersion, loader) {
   if (name === "forge") return `${minecraftVersion}-${loader}`;
   if (name === "neoforge") return loader;
   return `${name}-loader-${loaderVersion}-${minecraftVersion}`;
+}
+
+// curseforge and modrinth packs write the versions they need in different files, both come
+// out in one shape here and null means a plain folder so the user picks the version
+async function getPackNeeds(packDir) {
+  const curseforgePath = path.join(packDir, "manifest.json");
+  if (existsSync(curseforgePath)) {
+    const { minecraft } = await readJson(curseforgePath);
+    return {
+      minecraft: minecraft.version,
+      loader: minecraft.modLoaders[0].id,
+    };
+  }
+  const modrinthPath = path.join(packDir, "modrinth.index.json");
+  if (!existsSync(modrinthPath)) return null;
+  const { minecraft, ...loaders } = (await readJson(modrinthPath)).dependencies;
+  const [loader] = Object.entries(loaders);
+  if (!loader) return null;
+  const [name, version] = loader;
+  // modrinth says fabric-loader and curseforge says fabric
+  return { minecraft, loader: `${name.replace("-loader", "")}-${version}` };
+}
+
+// the user installs the loader, so this gives the exact version, link and folder to use
+// instead of leaving them to search for it, an empty list means the pack is ready to run
+function getMissingSteps({ minecraft, loader }, packVersion) {
+  const [name] = loader.split("-");
+  const loaderVersion = loader.slice(name.length + 1);
+  const links = {
+    fabric: "https://fabricmc.net/use/installer/",
+    // forge asks launchers to send people to its page since the ads there pay for it
+    forge: `https://files.minecraftforge.net/net/minecraftforge/forge/index_${minecraft}.html`,
+    neoforge: `https://maven.neoforged.net/releases/net/neoforged/neoforge/${loaderVersion}/neoforge-${loaderVersion}-installer.jar`,
+  };
+  const steps = [];
+  if (!existsSync(path.join(VERSIONS_DIR, minecraft))) {
+    steps.push(`Minecraft ${minecraft} from "install new version"`);
+  }
+  if (!existsSync(path.join(VERSIONS_DIR, packVersion))) {
+    steps.push(
+      `${name} ${loaderVersion}: ${links[name] ?? ""}`,
+      // the installers pick the official launcher's folder by default
+      `install it in: ${MINECRAFT_DIR}`,
+    );
+  }
+  return steps;
+}
+
+// modrinth is used since its packs come with links to every mod, curseforge needs a private key
+async function downloadModpack() {
+  const versionAnswer = await p.text({
+    message: "Minecraft version (empty = any)",
+    placeholder: "1.20.1",
+  });
+  exitIfCancelled(versionAnswer);
+  const nameAnswer = await p.text({
+    message: "Search modpacks (empty = most popular)",
+    placeholder: "optimized",
+  });
+  exitIfCancelled(nameAnswer);
+  const minecraft = versionAnswer?.trim();
+  const query = nameAnswer?.trim() ?? "";
+
+  // modrinth calls its search filters facets
+  const facets = [["project_type:modpack"]];
+  if (minecraft) facets.push([`versions:${minecraft}`]);
+  const search = new URLSearchParams({
+    query,
+    facets: JSON.stringify(facets),
+    index: query ? "relevance" : "downloads",
+    limit: 20,
+  });
+  const { hits } = await fetchJson(`${MODRINTH_API_URL}/search?${search}`);
+  if (hits.length === 0) {
+    await backToMenu("No modpacks found. Try another name or version.");
+  }
+  const slug = await p.select({
+    message: "Choose a modpack",
+    maxItems: VERSIONS_SHOWN_LIMIT,
+    options: [
+      BACK_OPTION,
+      ...hits.map((hit) => ({
+        value: hit.slug,
+        label: hit.title,
+        hint: `${hit.downloads.toLocaleString("en")} downloads`,
+      })),
+    ],
+  });
+  if (slug === "back") restartLauncher();
+  exitIfCancelled(slug);
+
+  const filter = minecraft
+    ? `?${new URLSearchParams({ game_versions: JSON.stringify([minecraft]) })}`
+    : "";
+  const versions = await fetchJson(
+    `${MODRINTH_API_URL}/project/${slug}/version${filter}`,
+  );
+  const file = await p.select({
+    message: "Choose its version",
+    maxItems: VERSIONS_SHOWN_LIMIT,
+    options: [
+      BACK_OPTION,
+      ...versions.map((version) => ({
+        value: version.files.find((file) => file.primary) ?? version.files[0],
+        label: version.name,
+        hint: `${version.game_versions.join(" ")} ${version.loaders.join(" ")}`,
+      })),
+    ],
+  });
+  if (file === "back") restartLauncher();
+  exitIfCancelled(file);
+
+  await downloadFile(
+    file.url,
+    path.join(MODPACKS_DIR, file.filename),
+    file.hashes.sha1,
+  );
+  await unpackMrpack(file.filename);
+  return file.filename.replace(/\.mrpack$/, "");
 }
 
 // ============================================================================
@@ -1084,7 +1257,7 @@ if (isNewer) {
   });
   exitIfCancelled(wantsUpdate);
   if (wantsUpdate) {
-       try {
+    try {
       if (isExe) {
         p.log.step("Downloading the new launcher");
         await updateExe(latestVersion);
@@ -1175,33 +1348,43 @@ if (action === "repair") verified = {};
 let modpackDir = null;
 let packVersion = null;
 if (action === "modpack") {
+  // new .mrpack files become folders first so they show in the list below
+  for (const fileName of await readdir(MODPACKS_DIR)) {
+    if (fileName.endsWith(".mrpack")) await unpackMrpack(fileName);
+  }
   const packs = await getModpacks();
   if (packs.length === 0) {
-    await backToMenu(
-      "No modpacks yet. Put a modpack folder in .minecraft/modpacks first.",
+    // the zip from the curseforge site has no mods in it, only an installed pack's folder does
+    p.log.info(
+      `Download one below, or put a .mrpack file or a CurseForge pack folder (with mods inside) in:\n${MODPACKS_DIR}`,
     );
   }
-  const pack = await p.select({
+  const packNeeds = await Promise.all(
+    packs.map((name) => getPackNeeds(path.join(MODPACKS_DIR, name))),
+  );
+  let pack = await p.select({
     message: "Choose a modpack",
     options: [
       BACK_OPTION,
-      ...packs.map((name) => ({ value: name, label: name })),
+      { value: "download", label: "[+] download a modpack" },
+      ...packs.map((name, i) => ({
+        value: name,
+        label: name,
+        hint:
+          packNeeds[i] && `${packNeeds[i].minecraft} ${packNeeds[i].loader}`,
+      })),
     ],
   });
   if (pack === "back") restartLauncher();
   exitIfCancelled(pack);
+  if (pack === "download") pack = await downloadModpack();
   modpackDir = path.join(MODPACKS_DIR, pack);
-  // curseforge packs write their version in manifest.json so it runs that one right away
-  const manifestPath = path.join(modpackDir, "manifest.json");
-  if (existsSync(manifestPath)) {
-    const { minecraft } = await readJson(manifestPath);
-    const loader = minecraft.modLoaders[0].id;
-    packVersion = getPackVersionId(minecraft.version, loader);
-    if (!existsSync(path.join(VERSIONS_DIR, packVersion))) {
-      await backToMenu(
-        `${pack} needs ${loader} for Minecraft ${minecraft.version}. Install it first.`,
-      );
-    }
+  // a pack that says what it needs runs right away without asking for a version
+  const needs = await getPackNeeds(modpackDir);
+  if (needs) {
+    packVersion = getPackVersionId(needs.minecraft, needs.loader);
+    const steps = getMissingSteps(needs, packVersion);
+    if (steps.length > 0) await showSteps(`${pack} needs:`, steps);
   }
 }
 //------------------------------------- version
